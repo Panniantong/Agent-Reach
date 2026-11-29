@@ -55,7 +55,9 @@ jobs:
 
       - name: Lint
         run: |
-          ruff check agent_reach tests  windows-test:
+          ruff check agent_reach tests
+
+  windows-test:
     runs-on: windows-latest
     steps:
       - name: Checkout
