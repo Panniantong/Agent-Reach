@@ -221,6 +221,23 @@ def test_cloak_launcher_shares_profile_and_keeps_bridge_off_proxy(home, monkeypa
                                 "bypass": "localhost,127.0.0.1,[::1]"}
 
 
+def test_cloak_launcher_uses_browser_locale_env(home, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from agent_reach.runtime import browser_watcher
+    launch = Mock(return_value=SimpleNamespace(pages=[Mock()]))
+    monkeypatch.setitem(sys.modules, "cloakbrowser", SimpleNamespace(launch_persistent_context=launch))
+    monkeypatch.delenv("AGENT_REACH_BROWSER_LOCALE", raising=False)
+    browser_watcher._launch_cloak("about:blank")
+    assert launch.call_args.kwargs["locale"] == "en-US"
+
+    monkeypatch.setenv("AGENT_REACH_BROWSER_LOCALE", "zh-CN")
+    browser_watcher._launch_cloak("about:blank")
+    assert launch.call_args.kwargs["locale"] == "zh-CN"
+
+
 def test_migration_keeps_old_profile_and_restores_one_shared_destination(home, monkeypatch):
     binary = home / "cloak"
     binary.touch()
