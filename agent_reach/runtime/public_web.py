@@ -42,6 +42,16 @@ def _readable(item: dict) -> bool:
                     r"to continue,\s+log in to your reddit account or use your developer token\b")
     if re.match(reddit_block, text, re.I):
         return False
+    old_reddit_block = (
+        r"(?:#{1,6}\s*)?whoa there, pardner!\s+"
+        r"your request has been blocked due to a network policy\."
+    )
+    if (
+        title.casefold() == "blocked"
+        and host_matches(str(item.get("url") or ""), "old.reddit.com")
+        and re.match(old_reddit_block, text, re.I)
+    ):
+        return False
     wall = r"log\s*in|sign\s*in|join\s+(?:now|linkedin)|登录|登入|注册|just a moment|prove your humanity|access denied|security verification|安全验证|验证码"
     if re.fullmatch(rf"(?:{wall})(?:\s*[-|·:].*)?", title, re.I):
         return False

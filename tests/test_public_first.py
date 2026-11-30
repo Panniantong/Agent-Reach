@@ -117,14 +117,40 @@ def test_shells_and_login_pages_are_not_successful_read_results(monkeypatch, tit
     assert any(a["result"] == "INSUFFICIENT_CONTENT" for a in out["meta"]["attempts"])
 
 
+REDDIT_NETWORK_BLOCK_PAGE = (
+    "{heading} been blocked by network security.\n\n"
+    "To continue, log in to your Reddit account or use your developer token.\n\n"
+    "If you think you've been blocked by mistake, file a ticket below."
+)
+
+
 @pytest.mark.parametrize("added,backend", [(False, None), (True, None), (False, "public-web")])
-@pytest.mark.parametrize("heading", ["You've", "# You’ve"])
-def test_reddit_network_block_page_is_not_successful_content(monkeypatch, capsys, added, backend, heading):
-    url = "https://www.reddit.com/r/Python/comments/abc123/example/"
-    text = (f"{heading} been blocked by network security.\n\n"
-            "To continue, log in to your Reddit account or use your developer token.\n\n"
-            "If you think you've been blocked by mistake, file a ticket below.")
-    monkeypatch.setattr(WebChannel, "_jina_read", lambda self, **k: [make_item(title="Reddit", url=url, text=text)])
+@pytest.mark.parametrize(
+    "host,title,text",
+    [
+        pytest.param(
+            "www.reddit.com", "Reddit",
+            REDDIT_NETWORK_BLOCK_PAGE.format(heading="You've"), id="plain-heading",
+        ),
+        pytest.param(
+            "www.reddit.com", "Reddit",
+            REDDIT_NETWORK_BLOCK_PAGE.format(heading="# You’ve"), id="markdown-heading",
+        ),
+        pytest.param(
+            "old.reddit.com", "Blocked",
+            "## whoa there, pardner!\nYour request has been blocked due to a network policy.\n"
+            "Try logging in or creating an account here to get back to browsing.",
+            id="old-reddit",
+        ),
+    ],
+)
+def test_reddit_network_block_page_is_not_successful_content(
+    monkeypatch, capsys, added, backend, host, title, text
+):
+    url = f"https://{host}/r/Python/comments/abc123/example/"
+    monkeypatch.setattr(
+        WebChannel, "_jina_read", lambda self, **k: [make_item(title=title, url=url, text=text)]
+    )
     site = Mock(side_effect=ReachError("UPSTREAM_BROKEN", "Reddit JSON returned HTTP 403"))
     monkeypatch.setattr(RedditChannel, "_opencli_read", site)
     if added:
@@ -152,6 +178,16 @@ def test_reddit_network_block_page_is_not_successful_content(monkeypatch, capsys
 def test_reddit_posts_discussing_network_blocks_are_still_readable(monkeypatch, text):
     url = "https://www.reddit.com/r/Python/comments/abc123/example/"
     monkeypatch.setattr(WebChannel, "_jina_read", lambda self, **k: [make_item(title="Reddit help", url=url, text=text)])
+    out = run_action(RedditChannel(), "read", {"target": url}, only_backend="public-web")
+    assert out["ok"] and out["items"][0]["text"] == text
+
+
+def test_old_reddit_post_titled_blocked_remains_readable(monkeypatch):
+    url = "https://old.reddit.com/r/Python/comments/abc123/example/"
+    text = "## whoa there, pardner!\nMy Python thread is blocked on a queue. How do I debug it?"
+    monkeypatch.setattr(
+        WebChannel, "_jina_read", lambda self, **k: [make_item(title="Blocked", url=url, text=text)]
+    )
     out = run_action(RedditChannel(), "read", {"target": url}, only_backend="public-web")
     assert out["ok"] and out["items"][0]["text"] == text
 
