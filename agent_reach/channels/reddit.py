@@ -21,6 +21,8 @@ def _reddit(args, timeout: float) -> list:
     items = opencli_items(opencli_call("reddit", list(args), timeout=timeout, login_hint=_REDDIT_LOGIN_HINT))
     if not items:
         raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
+    if (items[0].get("text") or "").lstrip().casefold().startswith("you've been blocked by network security"):
+        raise ReachError(UPSTREAM_BROKEN, "Reddit returned its network security block page")
     return items
 
 
