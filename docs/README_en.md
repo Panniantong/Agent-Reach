@@ -141,7 +141,7 @@ About logins: some platforms reuse the logins already on your computer. Want a s
 
 ## After Install: Managing It
 
-Everything Agent Reach installs (each channel's tools, logins and settings) lives in one folder on your computer (`~/.agent-reach/`) instead of being scattered around. That makes upgrading, managing and removing it easy: one sentence does it.
+Everything Agent Reach installs (each channel's tools, logins and settings) lives in one folder on your computer (`~/.agent-reach/`) instead of being scattered around. The one exception is the skill file that tells your Agent how to use Agent Reach: the real copy lives in `~/.agents/skills/agent-reach`, and each detected AI that does not read that folder gets a link to it in its own skills folder; uninstalling removes them too. That makes upgrading, managing and removing it easy: one sentence does it.
 
 Just tell your agent in plain words:
 
