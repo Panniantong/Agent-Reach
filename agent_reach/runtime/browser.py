@@ -509,7 +509,8 @@ def _launch(url: str, *, headless: bool = True) -> None:
     if not wait_for(lambda: is_running() or proc.poll() is not None, START_WAIT, interval=0.2) or not is_running():
         tail = ""
         with contextlib.suppress(OSError):
-            tail = watcher_log_path().read_text("utf-8", "replace").strip().splitlines()[-1][:300]
+            lines = watcher_log_path().read_text("utf-8", "replace").strip().splitlines()
+            tail = lines[-1][:300] if lines else ""
         raise ReachError(UPSTREAM_BROKEN, "the Agent Reach browser did not open" + (f": {tail}" if tail else ""))
 
 
