@@ -21,7 +21,7 @@
 
 ## Channels
 
-- default: web, youtube, github, v2ex, bilibili (web is a fallback when the agent's own search/fetch fails)
+- default: web, youtube, github, v2ex, bilibili, douyin (Douyin QR login; web is a fallback when the agent's own search/fetch fails)
 - optional: xiaohongshu, reddit, linkedin, boss, xueqiu, xiaoyuzhou (Groq key)
 - experimental: twitter, facebook, instagram
 

@@ -15,6 +15,7 @@ _PUBLIC_ACCESS = {
     'github': '公开仓库、README、Issue/PR 及公开评论可先用网页或公开接口。',
     'youtube': '公开搜索、简介可先读；原生工具的部分样本可取评论、字幕和时间戳。',
     'bilibili': '公开搜索、简介、统计可先读；部分公开接口可取评论及回复关系。',
+    'douyin': '公开网页搜索可能找到视频链接和标题；站内搜索、视频全文和评论都要用户本人扫码登录抖音。',
     'xiaoyuzhou': '播客转录需要 Groq Key；安装不要求登录。',
     'v2ex': '公开主题正文和部分回复可先读；完整性、分页需要单独核对。',
     'reddit': '公开搜索、正文和部分评论可先读；部分公开 JSON 样本可含评论及 parent_id。',
@@ -32,6 +33,8 @@ _CAPABILITY_LIMITS = {
                 '字幕依赖可用轨道；转录还需配置服务及额度，登录不保证有字幕。'],
     'bilibili': ['read 返回元信息和简介；没有独立 comments 动作。',
                  'subtitle 当前读取首P已有字幕；可能要求登录，不代表整套多P视频。'],
+    'douyin': ['read 的全文是抖音给出的视频文字（口播、画面文字），不是每个视频都有，没有时只返回文案。',
+               'comments 只取第一页顶层评论，最多 50 条。'],
     'reddit': ['read 仅承诺其返回的帖子和评论；不保证完整评论树，不提供发评论动作。'],
     'twitter': ['thread 仅覆盖实际返回的回复；不保证完整评论流，不提供发帖动作。'],
     'xiaohongshu': ['只报告实际读取的正文、已加载评论和回复，不承诺完整导出。'],
@@ -49,6 +52,7 @@ _QUICK_ACCESS = {
     'github': ('✅ 找项目、读文档、看讨论、看评论', '—'),
     'youtube': ('✅ 找视频、读简介、读字幕', '—'),
     'bilibili': ('✅ 找视频、读简介', '❌ 读字幕'),
+    'douyin': ('✅ 搜链接、标题', '❌ 站内搜、读全文、看评论'),
     'v2ex': ('✅ 读帖子、看回复', '—'),
     'web': ('✅ 搜资料、读网页', '—'),
     'reddit': ('✅ 搜帖子、读正文、看评论', '—'),
@@ -63,7 +67,7 @@ _QUICK_ACCESS = {
 
 _DISPLAY_NAMES = {
     'xiaoyuzhou': '小宇宙',
-    'github': 'GitHub', 'youtube': 'YouTube', 'bilibili': 'B站', 'v2ex': 'V2EX',
+    'github': 'GitHub', 'youtube': 'YouTube', 'bilibili': 'B站', 'douyin': '抖音', 'v2ex': 'V2EX',
     'web': '网页', 'reddit': 'Reddit', 'twitter': 'X / Twitter', 'facebook': 'Facebook',
     'instagram': 'Instagram', 'xiaohongshu': '小红书', 'linkedin': 'LinkedIn',
     'boss': 'BOSS直聘', 'xueqiu': '雪球',

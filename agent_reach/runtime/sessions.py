@@ -40,6 +40,10 @@ def session_env(tool: str) -> dict:
         # browser-cookie3, which on Windows finds them without HOME. Shadow that
         # module so the import fails and bili-cli uses only its saved login.
         env["PYTHONPATH"] = str(Path(__file__).parent / "no_browser_cookies")
+    if tool == "douyin-open-cli":
+        # Keep the login as a file in the session instead of the macOS Keychain
+        # or the Windows registry, so logout/remove/uninstall can delete it.
+        env["DOUYIN_OPEN_CLI_AUTH_DIR"] = str(Path(home) / "auth")
     return env
 
 
@@ -55,6 +59,17 @@ def has_login_state(tool: str) -> bool:
             return False
         sessdata = data.get("sessdata") if isinstance(data, dict) else None
         return isinstance(sessdata, str) and bool(sessdata.strip())
+    if tool == "douyin-open-cli":
+        # A QR login still waiting for the scan also writes a file; only a saved
+        # access token is a login.
+        for path in (root / "auth").glob("*.json"):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict) and data.get("access_token"):
+                return True
+        return False
     return root.is_dir() and any(p.is_file() for p in root.rglob("*"))
 
 

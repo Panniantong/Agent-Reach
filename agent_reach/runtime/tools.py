@@ -14,6 +14,10 @@ Kinds:
   it is installed into ~/.agent-reach/tools/npm-global/ and recorded as ours.
 - prerequisites (node, uv, ffmpeg, chrome): the system copy is used when there
   is one; otherwise a private copy is installed without an admin password.
+- douyin: the official douyin-open-cli release archive, checksum-verified and
+  unpacked to ~/.agent-reach/tools/douyin-open-cli/bin/. Only the executable is
+  kept; without the official installer's receipt the binary cannot replace itself,
+  so it stays at the tested version until `agent-reach update`.
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ OURS = "agent-reach"
 @dataclass(frozen=True)
 class Tool:
     name: str
-    kind: str                       # "pip" | "npm" | "ffmpeg" | "node" | "uv" | "chrome"
+    kind: str                       # "pip" | "npm" | "ffmpeg" | "node" | "uv" | "chrome" | "douyin"
     package: str                    # pip requirement / npm package name ("" for prerequisites)
     commands: Tuple[str, ...]       # executables it provides
     singleton: bool = False
@@ -64,6 +68,7 @@ TOOLS: Dict[str, Tool] = {
             "boss-agent-cli @ https://github.com/can4hou6joeng4/boss-agent-cli/archive/4c991b77086a203173bf08a4cb64a23af6514fe6.zip",
             ("boss",),
         ),
+        Tool("douyin-open-cli", "douyin", "", ("douyin-open-cli",), tested="1.0.8"),
         Tool("opencli", "npm", "@jackwener/opencli", ("opencli",), singleton=True, floor="1.8.7", exclude=("1.8.8",), tested="2.0.3", needs=("node",)),
         Tool("ffmpeg", "ffmpeg", "imageio-ffmpeg", ("ffmpeg",)),
         Tool("node", "node", "", ("node", "npm", "npx")),
@@ -113,7 +118,7 @@ def _private_bin(tool: Tool, command: str) -> Path:
         return base / "node_modules" / ".bin" / (command + (".cmd" if _WIN else ""))
     if tool.kind == "node":
         return _node_bin_dir() / (command + (".cmd" if _WIN and command != "node" else ".exe" if _WIN else ""))
-    if tool.kind in ("uv", "ffmpeg"):
+    if tool.kind in ("uv", "ffmpeg", "douyin"):
         return base / "bin" / _exe(command)
     return base / command
 
@@ -446,6 +451,58 @@ def _install_uv(tool: Tool) -> None:
         raise ReachError(UPSTREAM_BROKEN, "the uv installer finished but uvx is missing")
 
 
+DOUYIN_RELEASES = "https://lf-aihub.douyinpic.com/obj/developer/douyin-open-cli"
+
+
+def _install_douyin(tool: Tool) -> None:
+    """Official douyin-open-cli release at the tested version, verified against its SHA256SUMS."""
+    import hashlib
+    import tarfile
+    import zipfile
+
+    system = {"Darwin": "darwin", "Linux": "linux", "Windows": "windows"}.get(platform.system())
+    arch = {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower())
+    if not system or not arch:
+        raise ReachError(NEED_SETUP, f"douyin-open-cli has no build for {platform.system()} {platform.machine()}")
+    version = tool.tested
+    name = f"douyin-open-cli-{version}-{system}-{arch}." + ("zip" if system == "windows" else "tar.gz")
+    member = _exe("douyin-open-cli")
+    from agent_reach.utils.paths import private_temporary_directory
+
+    with private_temporary_directory(prefix="douyin-") as tmp:
+        archive, sums = Path(tmp) / name, Path(tmp) / "SHA256SUMS"
+        _download(f"{DOUYIN_RELEASES}/SHA256SUMS-{version}", sums)
+        _download(f"{DOUYIN_RELEASES}/{name}", archive)
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        if f"{digest}  {name}" not in sums.read_text("utf-8"):
+            raise ReachError(UPSTREAM_BROKEN, f"checksum mismatch for {name}")
+        dest = _private_bin(tool, "douyin-open-cli")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        staged = dest.with_name(dest.name + ".new")
+        try:
+            _unpack_douyin(archive, member, staged, windows=system == "windows")
+        except (KeyError, OSError, tarfile.TarError, zipfile.BadZipFile) as exc:
+            raise ReachError(UPSTREAM_BROKEN, f"cannot unpack {name}: {exc}") from None
+        os.replace(staged, dest)
+
+
+def _unpack_douyin(archive: Path, member: str, staged: Path, *, windows: bool) -> None:
+    import tarfile
+    import zipfile
+
+    if windows:
+        with zipfile.ZipFile(archive) as zf, zf.open(member) as src, open(staged, "wb") as out:
+            shutil.copyfileobj(src, out)
+        return
+    with tarfile.open(archive) as tf:
+        src = tf.extractfile(member)  # KeyError when missing, None when not a regular file
+        if src is None:
+            raise KeyError(member)
+        with src, open(staged, "wb") as out:
+            shutil.copyfileobj(src, out)
+    staged.chmod(0o755)
+
+
 def _install(tool: Tool, *, global_: bool = False) -> None:
     """Install (or upgrade) one tool. Singletons: global_=True (our npm -g prefix)."""
     folder = npm_global_dir() if global_ else tool_dir(tool.name)
@@ -460,6 +517,8 @@ def _install(tool: Tool, *, global_: bool = False) -> None:
         _install_node(tool)
     elif tool.kind == "uv":
         _install_uv(tool)
+    elif tool.kind == "douyin":
+        _install_douyin(tool)
     else:
         raise ReachError(UPSTREAM_BROKEN, f"no installer for {tool.name}")
     extend_path()

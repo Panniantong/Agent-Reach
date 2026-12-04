@@ -446,7 +446,8 @@ def _cmd_login(args: Sequence[str]) -> int:
     except ReachError as err:
         return _emit(envelope(channel=ch.name, action="login", error=err))
     if synced is not None:
-        return _emit(envelope(channel=ch.name, action="login", backend="agent-reach-browser", items=[synced]))
+        return _emit(envelope(channel=ch.name, action="login", backend=ch.session or "agent-reach-browser",
+                              items=[synced]))
     if not ch.login_argv:
         return _bad_input(ch.name, "login", f"{ch.name} has nothing to sync; just log in in the Agent Reach browser")
     from .tools import resolve

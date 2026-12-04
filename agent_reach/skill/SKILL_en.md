@@ -2,7 +2,7 @@
 name: agent-reach
 description: >
   Read-only access to platform content: search, read posts, view comments, fetch subtitles, stock quotes and jobs.
-  Use when the user mentions or pastes a link from Xiaohongshu, Bilibili, Twitter/X, Reddit,
+  Use when the user mentions or pastes a link from Xiaohongshu, Bilibili, Douyin, Twitter/X, Reddit,
   YouTube (subtitles, transcripts), GitHub, V2EX, Xueqiu/stock quotes, LinkedIn/Boss Zhipin jobs,
   Instagram, Facebook or Xiaoyuzhou podcasts; or says "search / look up / read this link" and your built-in
   web search or fetch is unavailable, fails, or misses the body;
@@ -63,6 +63,7 @@ The first time a site is used, if the user's Chrome is connected to the OpenCLI 
 ## Platform notes
 
 - Xiaohongshu read returns text descriptions only; never claim to understand the images or video.
+- Every Douyin action needs the user's own Douyin login: on `NEED_LOGIN` run `agent-reach login douyin`, send the returned `qr_image` picture to the user, ask them to scan it with the Douyin app and confirm (on a phone they can save it and pick it from the album in the scanner), then run `agent-reach login douyin` again to finish. Douyin read's full text is the video text Douyin provides (speech and on-screen text); without it only the caption is returned, so never claim to have watched the video.
 - When a Boss Zhipin search result has `salary_encoded=true`, never guess the salary digits; read the job link for the readable salary in the detail.
 - What each platform offers publicly and what Reach adds is in [Capability scope](references/capabilities.md): read it when the user asks "what can it get / is it complete" or you need to judge completeness.
 
