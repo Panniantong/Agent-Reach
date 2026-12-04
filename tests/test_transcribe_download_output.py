@@ -1,5 +1,6 @@
 """Select extracted audio rather than yt-dlp's optional sidecar files."""
 
+import importlib.util
 import json
 import shutil
 import wave
@@ -95,7 +96,9 @@ def test_download_rejects_missing_reported_media(tmp_path, monkeypatch):
 
 def test_download_selects_native_ytdlp_audio_with_metadata(tmp_path, monkeypatch):
     """Run real yt-dlp and FFmpeg against generated local audio, never a service."""
-    for binary in ("yt-dlp", "ffmpeg", "ffprobe"):
+    if importlib.util.find_spec("yt_dlp") is None:
+        pytest.skip("yt-dlp module is required")
+    for binary in ("ffmpeg", "ffprobe"):
         if not shutil.which(binary):
             pytest.skip(f"native {binary} is required")
 
@@ -115,12 +118,12 @@ def test_download_selects_native_ytdlp_audio_with_metadata(tmp_path, monkeypatch
         # options and execute the installed tools with isolated configuration.
         run(
             [
-                cmd[0],
+                *cmd[:3],
                 "--ignore-config",
                 "--no-update",
                 "--enable-file-urls",
                 "--write-info-json",
-                *cmd[1:-1],
+                *cmd[3:-1],
                 source.as_uri(),
             ],
             timeout=30,
