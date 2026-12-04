@@ -669,7 +669,7 @@ def test_hermes_default_home_matches_hermes_per_platform(monkeypatch, platform):
     assert skills == folder / "skills"
 
 
-def test_skill_one_real_copy_linked_only_for_present_ais(env):
+def test_skill_one_real_copy_linked_only_for_present_ais(env, requires_symlinks):
     home = home_dir()
     for d in (".claude", ".codex", ".openclaw"):
         (home / d).mkdir()
@@ -724,7 +724,7 @@ def test_skill_falls_back_to_a_copy_without_symlink_rights(env, monkeypatch):
     assert not copy.exists()
 
 
-def test_skill_link_for_an_unlisted_ai_and_uninstall_removes_everything(env):
+def test_skill_link_for_an_unlisted_ai_and_uninstall_removes_everything(env, requires_symlinks):
     home = home_dir()
     (home / ".claude").mkdir()
     manage.place_skill()
@@ -845,7 +845,7 @@ def test_retired_mcp_cleanup_preserves_changed_private_path(env, monkeypatch):
     assert path.read_text() == "unchanged"
 
 
-def test_skill_unlink_survives_update_until_linked_again(env):
+def test_skill_unlink_survives_update_until_linked_again(env, requires_symlinks):
     home = home_dir()
     (home / ".claude").mkdir()
     manage.place_skill()
