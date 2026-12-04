@@ -495,11 +495,11 @@ def _unpack_douyin(archive: Path, member: str, staged: Path, *, windows: bool) -
             shutil.copyfileobj(src, out)
         return
     with tarfile.open(archive) as tf:
-        src = tf.extractfile(member)  # KeyError when missing, None when not a regular file
-        if src is None:
+        entry = tf.extractfile(member)  # KeyError when missing, None when not a regular file
+        if entry is None:
             raise KeyError(member)
-        with src, open(staged, "wb") as out:
-            shutil.copyfileobj(src, out)
+        with entry, open(staged, "wb") as out:
+            shutil.copyfileobj(entry, out)
     staged.chmod(0o755)
 
 
