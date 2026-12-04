@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import tarfile
 
 import pytest
@@ -205,7 +206,8 @@ def test_install_places_only_the_checked_binary_in_our_tools_folder(release):
     tool = tools.TOOLS["douyin-open-cli"]
     tools._install_douyin(tool)
     exe = tools.tool_dir("douyin-open-cli") / "bin" / "douyin-open-cli"
-    assert exe.read_bytes().startswith(b"#!/bin/sh") and exe.stat().st_mode & 0o111
+    assert exe.read_bytes().startswith(b"#!/bin/sh")
+    assert os.name == "nt" or exe.stat().st_mode & 0o111  # Windows has no executable bit
     assert sorted(p.name for p in exe.parent.iterdir()) == ["douyin-open-cli"]  # no self-update receipt
 
 
