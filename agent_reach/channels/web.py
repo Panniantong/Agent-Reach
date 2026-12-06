@@ -203,7 +203,16 @@ class WebChannel(Channel):
 
     def _exa_search(self, *, query: str, limit: int, timeout: float) -> list:
         text = _exa_call("web_search_exa", {"query": query, "objective": query, "numResults": limit}, timeout)
-        items = _parse_exa_text(text)
+        items = []
+        for item in _parse_exa_text(text):
+            url = item["url"]
+            if not url or not url.lower().startswith(("http://", "https://")):
+                continue
+            try:
+                normalize_public_http_url(url)
+            except ValueError:
+                continue
+            items.append(item)
         if not items:
             # Do not report an unrecognized response as a successful zero-hit
             # search. The hosted MCP does not give us a verified empty schema.
