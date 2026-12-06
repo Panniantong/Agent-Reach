@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+中文：
+
+- 新增 linuxdo(L 站）渠道：搜话题、读帖子和首屏回复、主贴 Markdown、话题 feed，走 OpenCLI 的 linux-do 适配器和 Reach 专用浏览器；裸 HTTP 会被 Cloudflare 挡，浏览器路径不受影响。
+
+English:
+
+- New `linuxdo` channel (L站): topic search, first-page posts and replies, main-post Markdown and topic feeds, through the upstream OpenCLI `linux-do` adapter in the Reach-owned browser; plain HTTP clients are blocked by Cloudflare, the browser path is not.
+
 ## [1.6.1] - 2026-11-01
 
 中文：

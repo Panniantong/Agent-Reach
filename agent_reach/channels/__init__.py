@@ -12,6 +12,7 @@ from .facebook import FacebookChannel
 from .github import GitHubChannel
 from .instagram import InstagramChannel
 from .linkedin import LinkedInChannel
+from .linuxdo import LinuxDoChannel
 from .reddit import RedditChannel
 from .twitter import TwitterChannel
 from .v2ex import V2EXChannel
@@ -33,6 +34,7 @@ ALL_CHANNELS: List[Channel] = [
     LinkedInChannel(),
     BossChannel(),
     V2EXChannel(),
+    LinuxDoChannel(),
     XueqiuChannel(),
     XiaoyuzhouChannel(),
     WebChannel(),
