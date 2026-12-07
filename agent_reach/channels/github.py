@@ -38,6 +38,10 @@ _GH_READ_ONLY_ENV = {
     "GH_NO_EXTENSION_UPDATE_NOTIFIER": "1",
 }
 
+# GitHub repository search sort options. "best-match" omits the sort parameter.
+_SEARCH_SORTS = ("best-match", "stars", "forks", "updated")
+_SEARCH_ORDERS = ("asc", "desc")
+
 
 def _parse_target(target: str):
     """owner/repo, a repo link, or an issue/PR link → (owner, repo, number|None)."""
@@ -91,6 +95,14 @@ def _api_get(path: str, timeout: float, accept: str = "application/vnd.github+js
 
 
 def _repo_item(repo: dict, readme: str | None = None) -> dict:
+    parent = repo.get("parent") or None
+    parent_info = None
+    if parent:
+        parent_info = {
+            "full_name": parent.get("full_name"),
+            "stargazers_count": parent.get("stargazers_count"),
+            "html_url": parent.get("html_url"),
+        }
     return make_item(
         title=repo.get("full_name"),
         url=repo.get("html_url"),
@@ -102,7 +114,11 @@ def _repo_item(repo: dict, readme: str | None = None) -> dict:
             for k in ("description", "stargazers_count", "forks_count", "language",
                       "topics", "pushed_at", "open_issues_count", "archived")
         }
-        | {"license": (repo.get("license") or {}).get("spdx_id")},
+        | {
+            "license": (repo.get("license") or {}).get("spdx_id"),
+            "fork": bool(repo.get("fork")),
+            "parent": parent_info,
+        },
     )
 
 
@@ -118,6 +134,9 @@ class GitHubChannel(Channel):
             (
                 Param("query", "what to search for"),
                 Param("limit", "max results", required=False, type=int, default=5),
+                Param("sort", "sort order: best-match, stars, forks or updated",
+                      required=False, default=None),
+                Param("order", "sort direction: asc or desc", required=False, default="desc"),
             ),
             (("gh", "_gh_search"), ("github-api", "_api_search")),
             live_test={"query": "yt-dlp", "limit": 2},
@@ -139,8 +158,22 @@ class GitHubChannel(Channel):
     # ── unified entry backends ──
 
     @staticmethod
-    def _search(get, query: str, limit: int, timeout: float) -> list:
-        path = "/search/repositories?" + urlencode({"q": query, "per_page": limit})
+    def _search(get, query: str, limit: int, timeout: float,
+                sort: str | None = None, order: str = "desc") -> list:
+        if sort is not None and sort not in _SEARCH_SORTS:
+            raise ReachError(
+                BAD_INPUT,
+                f"sort must be one of {', '.join(_SEARCH_SORTS)}",
+            )
+        if order not in _SEARCH_ORDERS:
+            raise ReachError(BAD_INPUT, "order must be asc or desc")
+        if not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ReachError(BAD_INPUT, "limit must be 1-100")
+        params = {"q": query, "per_page": limit}
+        if sort and sort != "best-match":
+            params["sort"] = sort
+            params["order"] = order
+        path = "/search/repositories?" + urlencode(params)
         data = json.loads(get(path, timeout))
         return [_repo_item(r) for r in data.get("items", [])[:limit]]
 
@@ -178,11 +211,13 @@ class GitHubChannel(Channel):
             )
         ]
 
-    def _gh_search(self, *, query: str, limit: int, timeout: float) -> list:
-        return self._search(_gh_get, query, limit, timeout)
+    def _gh_search(self, *, query: str, limit: int, timeout: float,
+                   sort: str | None = None, order: str = "desc") -> list:
+        return self._search(_gh_get, query, limit, timeout, sort, order)
 
-    def _api_search(self, *, query: str, limit: int, timeout: float) -> list:
-        return self._search(_api_get, query, limit, timeout)
+    def _api_search(self, *, query: str, limit: int, timeout: float,
+                    sort: str | None = None, order: str = "desc") -> list:
+        return self._search(_api_get, query, limit, timeout, sort, order)
 
     def _gh_read(self, *, target: str, timeout: float) -> list:
         return self._read(_gh_get, target, timeout)
