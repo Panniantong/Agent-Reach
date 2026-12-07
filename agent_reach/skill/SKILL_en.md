@@ -64,7 +64,7 @@ The first time a site is used, if the user's Chrome is connected to the OpenCLI 
 
 - Xiaohongshu read returns text descriptions only; never claim to understand the images or video.
 - When a Boss Zhipin search result has `salary_encoded=true`, never guess the salary digits; read the job link for the readable salary in the detail.
-- GitHub repository discovery: either a single best-match or a stars-only pass is a narrow window. Run `agent-reach github search --query "..." --limit 10` with domain words and qualifiers, then run the same query with `--sort stars`, merge and dedupe, and filter by name/description/topic. When `raw.fork` is true, read `raw.parent` to trace the upstream repository.
+- GitHub repository discovery: either a single best-match or a stars-only pass is a narrow window. Run `agent-reach github search "<query>" --limit 10` with domain words and qualifiers, then run the same query with `--sort stars`, merge and dedupe, and filter by name/description/topic. When `raw.fork` is true, read `raw.parent` to trace the upstream repository.
 - What each platform offers publicly and what Reach adds is in [Capability scope](references/capabilities.md): read it when the user asks "what can it get / is it complete" or you need to judge completeness.
 
 ## Channels
