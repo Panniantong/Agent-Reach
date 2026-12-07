@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+中文：
+
+- GitHub 仓库搜索新增可选 `sort`（best-match/stars/forks/updated）与 `order`；不带新参数时请求与默认行为不变。
+- GitHub 搜索结果补充 `raw.fork` 与 `raw.parent`，便于发现类调研回溯 fork 的上游仓库。
+- skill 文档补充双路仓库发现流程：best-match 与 stars 各跑一次，合并去重后按 name/description/topic 过滤。
+
+English:
+
+- GitHub repository search accepts optional `sort` (best-match/stars/forks/updated) and `order`; requests and defaults are unchanged when the new parameters are omitted.
+- GitHub results expose `raw.fork` and `raw.parent` so discovery tasks can trace a fork back to its upstream.
+- Skill docs describe dual-lane repository discovery: run best-match and stars, merge and dedupe, then filter by name/description/topic.
+
 ## [1.6.1] - 2026-11-01
 
 中文：

@@ -63,6 +63,7 @@ agent-reach read <链接>                   # 按链接自动选渠道
 
 - 小红书 read 只返回文字描述，不要声称看懂了图片或视频。
 - Boss 直聘搜索结果 `salary_encoded=true` 时绝不猜薪资数字；read 职位链接拿详情里的可读薪资。
+- GitHub 仓库发现：单次 best-match 或 stars 都是窄窗口。先按领域词与限定符跑 `agent-reach github search "<query>" --limit 10`，再用 `--sort stars` 跑一遍，合并去重后按 name/description/topic 过滤；`raw.fork` 为 true 时读 `raw.parent` 回溯上游。
 - 各平台公开能做什么、Reach 补什么，见 [能力边界](references/capabilities.md)：用户问"能查什么/查得全吗"或要判断结果完整度时读它。
 
 ## 渠道
