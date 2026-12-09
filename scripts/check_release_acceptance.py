@@ -10,13 +10,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+_IGNORED_PARTS = {"api", "__pycache__"}
+_IGNORED_SUFFIXES = {".pyc", ".pyo", ".pyd"}
+_IGNORED_NAMES = {".DS_Store"}
+
+
+def _is_shipped_source(rel: Path) -> bool:
+    if any(part in _IGNORED_PARTS for part in rel.parts):
+        return False
+    if rel.suffix in _IGNORED_SUFFIXES or rel.name in _IGNORED_NAMES:
+        return False
+    return True
+
+
 def source_digest(root: Path = ROOT) -> str:
     digest = hashlib.sha256()
-    paths = sorted((root / "agent_reach").rglob("*.py"))
-    paths += [root / "pyproject.toml", root / "constraints.txt"]
+    package_files = sorted(
+        (
+            path
+            for path in (root / "agent_reach").rglob("*")
+            if path.is_file() and _is_shipped_source(path.relative_to(root))
+        ),
+        key=lambda path: path.relative_to(root).as_posix(),
+    )
+    paths = [*package_files, root / "pyproject.toml", root / "constraints.txt"]
     for path in paths:
-        if "api" in path.relative_to(root).parts:
-            continue
         digest.update(path.relative_to(root).as_posix().encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()
