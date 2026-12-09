@@ -248,6 +248,17 @@ def _cmd_check(args: Sequence[str]) -> int:
         return _bad_input(None, "check", str(exc))
     except ReachError as err:
         return _bad_input(None, "check", err.message)
+    if not out["results"]:
+        kind = "search or jobs checks" if ns.search else "live checks"
+        message = f"No {kind} are available for the selected channels."
+        if ns.text:
+            sys.stdout.write(message + "\n")
+            return 1
+        out["error"] = {
+            "code": BAD_INPUT,
+            "message": message,
+            "hint": "Run `agent-reach channels` to see which actions you can try directly.",
+        }
     if ns.text:
         by_action: Dict[tuple, bool] = {}
         for r in out["results"]:
