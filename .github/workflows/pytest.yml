@@ -139,6 +139,11 @@ jobs:
 
       - name: Install 1.5 the way its install guide said (pipx)
         run: |
+          # Hosted runners can set PIPX_HOME to a shared directory that pipx rejects.
+          export PIPX_HOME="$RUNNER_TEMP/agent-reach-pipx"
+          export PIPX_BIN_DIR="$PIPX_HOME/bin"
+          printf '%s\n' "PIPX_HOME=$PIPX_HOME" "PIPX_BIN_DIR=$PIPX_BIN_DIR" >> "$GITHUB_ENV"
+
           git fetch --tags --force https://github.com/Panniantong/Agent-Reach.git 'refs/tags/v1.5.0:refs/tags/v1.5.0' || true
           git worktree add ../v15 v1.5.0
           python -m pip install --quiet pipx
