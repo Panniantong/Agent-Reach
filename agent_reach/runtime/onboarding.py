@@ -1,5 +1,6 @@
 """Read-only session discovery and explicit connection choices. Never logs a user in."""
 import json
+import re
 import urllib.request
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -113,7 +114,15 @@ def _upgrade_lines(result):
 
 
 
-def installation_report(result):
+def _path_code(path: str) -> str:
+    # A POSIX filename can contain bytes that do not decode as UTF-8.
+    display = path.encode("utf-8", "backslashreplace").decode("utf-8")
+    display = display.replace("\r", r"\r").replace("\n", r"\n")
+    fence = "`" * (1 + max((len(run) for run in re.findall(r"`+", display)), default=0))
+    return f"{fence} {display} {fence}"
+
+
+def installation_report(result, locations):
     """Render one short receipt; keep detailed evidence in the structured summary."""
     def cell(value):
         return str(value).replace('|', r'\|').replace('\n', ' ')
@@ -151,6 +160,17 @@ def installation_report(result):
     else:
         lines += ['', '还没逐项联网测试。']
     lines += ['摘要、标题和链接先从搜索引擎找；评论以已读内容为准，字幕需视频自带。', '',
+              '**安装位置（当前运行环境）**', '']
+    if locations['cli']:
+        lines.append(f"- CLI 入口：{_path_code(locations['cli'])}")
+    lines += [f"- 数据目录：{_path_code(locations['data_dir'])}",
+              f"- 共享 skill 目录：{_path_code(locations['shared_skill_dir'])}"]
+    for label, key in [('已链接的 skill', 'skill_links'), ('已复制的 skill', 'skill_copies')]:
+        if locations[key]:
+            lines.append(f"- {label}：" + '、'.join(_path_code(path) for path in locations[key]))
+    agents = '、'.join(locations['detected_agents']) or '无'
+    lines += [f'- 已检测到 skill 的宿主：{agents}', '',
+              '其他宿主能否使用这些路径，取决于它自己的运行环境。', '',
               '**想查什么，直接说。** 会先尝试复用已有登录；确实需要你登录时，再打开窗口。']
     return '\n'.join(lines) + '\n'
 
