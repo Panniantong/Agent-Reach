@@ -135,17 +135,20 @@ def _bad_input(channel: Optional[str], action: Optional[str], message: str) -> i
 
 
 def _parse_action_args(action: Action, args: Sequence[str]) -> Dict[str, object]:
-    parser = _Parser(prog=action.name, add_help=False)
+    option_parser = _Parser(prog=action.name, add_help=False)
+    positional_parser = _Parser(prog=action.name, add_help=False)
     for p in action.params:
         if p.required:
             # Join extra words so an unquoted multi-word query still works.
-            parser.add_argument(p.name, nargs="+" if p.type is str else None)
+            positional_parser.add_argument(p.name, nargs="+" if p.type is str else None)
         else:
-            parser.add_argument(f"--{p.name}", dest=p.name, default=None)
-    parser.add_argument("--backend", choices=[b[0] for b in action.backends] +
-                        (["public-web"] if action.public_web else []), default=None)
-    parser.add_argument("--timeout", type=float, default=action.timeout or DEFAULT_TIMEOUT)
-    ns = vars(parser.parse_args(list(args)))
+            option_parser.add_argument(f"--{p.name}", dest=p.name, default=None)
+    option_parser.add_argument("--backend", choices=[b[0] for b in action.backends] +
+                               (["public-web"] if action.public_web else []), default=None)
+    option_parser.add_argument("--timeout", type=float, default=action.timeout or DEFAULT_TIMEOUT)
+    # Parse options between query words without consuming the literal -- separator.
+    options, remaining = option_parser.parse_known_args(list(args))
+    ns = vars(positional_parser.parse_args(remaining, namespace=options))
     for p in action.params:
         if p.required and p.type is str and isinstance(ns.get(p.name), list):
             ns[p.name] = " ".join(ns[p.name])
