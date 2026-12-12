@@ -242,7 +242,7 @@ def _cmd_check(args: Sequence[str]) -> int:
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--search", action="store_true", help="Verify search/jobs through the normal route only")
     try:
-        ns = parser.parse_args(list(args))
+        ns = parser.parse_intermixed_args(list(args))
         out = manage.run_checks(ns.channels or None, timeout=ns.timeout, search_only=ns.search)
     except _ArgError as exc:
         return _bad_input(None, "check", str(exc))
