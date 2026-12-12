@@ -28,11 +28,6 @@ metadata:
    - 平台名或链接只用来认出来源，不自动触发安装或登录。
    - 摘要、页面壳、评论计数、字幕轨道列表不等于正文、评论或字幕本身，要分别说明。用户跳过登录时，已拿到的公开结果照样交付。
 
-```bash
-agent-reach channels                      # 每个渠道的动作和参数
-agent-reach <渠道> <动作> [参数]          # 例：agent-reach xiaohongshu search "咖啡" --limit 5
-agent-reach read <链接>                   # 按链接自动选渠道
-```
 
 ## 结果与错误
 
