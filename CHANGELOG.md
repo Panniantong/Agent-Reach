@@ -6,6 +6,52 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.6.2] - 2026-12-12
+
+中文：
+
+- 修好了几处安全问题：B站只打开真正的 B站短链接，不会再被借道去打开你电脑上的文件或内网地址；B站登录只用 Agent Reach 自己存的那一份，不会去读你自己浏览器里的登录。感谢一位私下报告问题的安全研究者。
+- 11 月以来新装时专用浏览器装不上、只能退回用电脑上的 Chrome，这个问题修好了；之前没装上的，让 AI 重新装一次专用浏览器就行。
+- B站扫码后其实没存下登录、领英中文页面查不到职位、雪球查不到北交所股票、YouTube 字幕内容缺失、V2EX 偶尔超时，这些都修好了。
+- Windows 上不再弹出黑色窗口；中文 Windows 上输出不再乱码。
+
+English:
+
+- Several security issues are fixed: Bilibili opens only real Bilibili short links, so a crafted link can no longer make it open files on your computer or addresses on your local network; Bilibili login uses only Agent Reach's own saved login and never reads the logins in your own browser. Thanks to a security researcher who reported these privately.
+- Since November, fresh installs of the dedicated browser failed and fell back to the Chrome on your computer. This is fixed; if yours didn't install, ask your AI to set up the dedicated browser again.
+- Fixed: a Bilibili QR login that saved nothing, LinkedIn jobs on Chinese pages, Beijing exchange stocks on Xueqiu, missing YouTube subtitle text, and occasional V2EX timeouts.
+- On Windows, no more black console windows popping up, and output no longer gets garbled on Chinese Windows.
+
+中文（技术细节）：
+- 安全（#1024）：B站 `b23.tv` 短链只解析 http(s) 且主机正好是 `b23.tv` 的链接，`file://`、本机和内网地址一律拒绝；bili-cli 运行时挡掉 browser-cookie3，只用 `~/.agent-reach/` 里存的登录（之前 Windows 上它能读到用户自己浏览器的 Cookie）；连接专用浏览器时只连我们自己的本机调试端口。
+- 专用浏览器：CloakBrowser 安装时限定 `playwright<1.65`（cloakbrowser 0.6.3 用到的接口在 1.65 里删了）；已装坏的运行 `agent-reach browser setup --retry-cloak` 会自动修好（#1024）。安装超时时保留诊断信息（#899）。
+- B站：扫码登录后上游存下的是空凭据时，从已连接的浏览器里复用 B站登录；复用不了时提示里点明上游问题 bili-cli#32（#914）。
+- 领英、Instagram：测试并使用 OpenCLI 2.0.3，领英中文页面能查职位；Instagram 只在确实没登录时才要求登录（#934）。
+- 雪球：920 开头的代码归到北交所（#924）；帖子先解码 HTML 实体再截断（#779）。
+- YouTube：保留字幕原文、去掉字幕里的元数据（#864）；设置了 `SSL_CERT_FILE` 时 yt-dlp 也用它，公司代理后面能用（#849）。
+- V2EX：urllib 超时后用系统 curl 重试一次（#902）。
+- GitHub：仓库没有 README 时仍返回仓库信息（#908）。
+- Windows：子进程窗口保持隐藏（#898）；输出编码不是 UTF-8 时 JSON 仍然正确（#911）；登录时的交互子进程强制 UTF-8（#925）。
+- 说明书：会话里已经挂了 Agent Reach MCP 时直接用它（#1021）；新增 `agent-reach skill unlink`，之后安装和更新不再重新链接这个目录（#851）；Hermes 的说明书链接到它真正读取的位置（#878）。
+- 其他：改了专用浏览器端口后马上能用，不用再等暂停结束（#918）；公开优先的请求不再重复发（#916）；更新时安装后的新版本设置失败会如实报告（#863）；状态台账损坏时能自动恢复（#905）；配置文件格式不对时拒绝保存（#745）；`--` 之后的 `-v` 等参数按原样传递（#840）。
+- 本版发布前已真实测通 25/40 个动作；以下未在发布机上测通，经维护者批准随本版发布：X（测试账号登录失效）、小红书（登录失效）、YouTube 读视频、字幕和转文字（测试网络被 YouTube 拦截）、Reddit 看版块（上游返回网页而不是数据）、Instagram（未登录）、小宇宙转文字（未配 Key）。
+
+English (technical):
+- Security (#1024): Bilibili resolves `b23.tv` short links only when they are http(s) and the host is exactly `b23.tv`; `file://`, loopback and intranet targets are refused. bili-cli runs with browser-cookie3 blocked, so it uses only the login saved under `~/.agent-reach/` (on Windows it could previously read the user's own browser cookies). The dedicated browser connection follows only our own loopback debugging port.
+- Dedicated browser: CloakBrowser installs with `playwright<1.65` (cloakbrowser 0.6.3 imports an API removed in 1.65); broken installs are repaired by `agent-reach browser setup --retry-cloak` (#1024). Install timeouts keep their diagnostics (#899).
+- Bilibili: when the upstream QR login saves an empty credential, the Bilibili login is reused from a connected browser session; if that is not possible, the hint names upstream bili-cli#32 (#914).
+- LinkedIn, Instagram: OpenCLI 2.0.3 is tested and used, so LinkedIn jobs work on Chinese pages; Instagram asks for a login only when it is missing (#934).
+- Xueqiu: codes starting with 920 go to the Beijing exchange (#924); posts decode HTML entities before truncation (#779).
+- YouTube: subtitle cue text is kept and metadata dropped (#864); yt-dlp honours `SSL_CERT_FILE`, so it works behind TLS proxies (#849).
+- V2EX: a urllib timeout is retried once with the system curl (#902).
+- GitHub: repository metadata is returned when the repo has no README (#908).
+- Windows: child consoles stay hidden (#898); JSON output stays correct when stdout is not UTF-8 (#911); interactive login child processes use UTF-8 (#925).
+- Skill: use the Agent Reach MCP directly when it is mounted in the session (#1021); new `agent-reach skill unlink` so setup and update stop re-linking a folder (#851); the Hermes skill is linked where Hermes reads it (#878).
+- Other: after changing the browser port, browser channels work right away instead of staying paused (#918); public-first requests are not sent twice (#916); update reports a failed setup in the installed copy (#863); a non-object state ledger is recovered (#905); malformed YAML is rejected before saving config (#745); literal `-v` style flags after `--` are passed through (#840).
+- 25 of 40 actions passed real acceptance before release; these shipped untested with maintainer approval: X (test login expired), Xiaohongshu (login expired), YouTube read, subtitles and transcribe (test network blocked by YouTube), Reddit subreddit (upstream returns HTML), Instagram (no login), Xiaoyuzhou transcribe (no key).
+
+
+
 ## [1.6.1] - 2026-11-01
 
 中文：
