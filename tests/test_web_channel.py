@@ -21,12 +21,35 @@ from agent_reach.runtime.result import BAD_INPUT, RATE_LIMITED, UPSTREAM_BROKEN
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
 
-def test_search_does_not_turn_unrecognized_payload_into_empty_success():
+@pytest.mark.parametrize("text", [
+    "Service temporarily unavailable",
+    "Title: Service temporarily unavailable",
+    "Title: Invalid result\nURL: file:///tmp/result",
+    "Title: Invalid result\nURL: https://",
+])
+def test_search_does_not_turn_unrecognized_payload_into_empty_success(text):
     from agent_reach.runtime.result import ReachError
 
-    with patch("agent_reach.channels.web._exa_call", return_value="Service temporarily unavailable"):
+    with patch("agent_reach.channels.web._exa_call", return_value=text):
         with pytest.raises(ReachError, match="no recognizable search results"):
             WebChannel()._exa_search(query="python", limit=3, timeout=5)
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected_ok", "expected_status"),
+    [("", False, "broken"), ("\n\nTitle: N/A\nURL: https://example.com/result", True, "search_ready")],
+)
+def test_web_check_only_verifies_results_with_a_public_url(extra, expected_ok, expected_status):
+    from agent_reach.runtime import manage, state
+
+    channel = WebChannel()
+    incomplete = "Title: Service notice"
+    with patch("agent_reach.channels.web._exa_call", return_value=incomplete + extra):
+        result = manage.run_checks(["web"], search_only=True)
+
+    assert result["ok"] is expected_ok
+    assert result["results"][0]["item_count"] == int(expected_ok)
+    assert manage.channel_status(channel, state.load())["status"] == expected_status
 
 
 def test_exa_request_identifies_agent_reach_not_python_urllib():
