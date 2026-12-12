@@ -14,7 +14,7 @@ from agent_reach.channels.web import _parse_exa_text
 from agent_reach.channels.youtube import vtt_to_text
 from agent_reach.runtime import cli as unified
 from agent_reach.runtime.dispatch import run_action
-from agent_reach.runtime.result import ReachError, classify
+from agent_reach.runtime.result import ReachError, classify, unix_to_iso
 
 
 @pytest.mark.parametrize("args, query, verbose", [
@@ -328,6 +328,25 @@ def test_v2ex_topic_id_forms():
     assert _parse_topic_id("https://www.v2ex.com/t/1000#reply3") == 1000
     with pytest.raises(ReachError):
         _parse_topic_id("https://example.com/t/1000")
+
+
+def test_unix_to_iso_converts_valid_seconds():
+    assert unix_to_iso(1767225600) == "2026-01-01T00:00:00Z"
+    assert unix_to_iso("1767225600") == "2026-01-01T00:00:00Z"
+    assert unix_to_iso(0) is None
+    assert unix_to_iso(None) is None
+
+
+@pytest.mark.parametrize("value", [
+    float("inf"),
+    float("-inf"),
+    10**30,
+    -(10**30),
+    253402300800,  # year 10000: outside datetime's range
+    "99999999999999999999",
+])
+def test_unix_to_iso_returns_none_for_unrepresentable_timestamps(value):
+    assert unix_to_iso(value) is None
 
 
 # ── login state under ~/.agent-reach/sessions ──
