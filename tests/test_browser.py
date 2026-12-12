@@ -243,6 +243,21 @@ def test_chrome_queries_are_headless_and_human_login_is_visible():
     assert '--headless=new' not in browser.chrome_argv('/chrome','about:blank',pipe=False,headless=False)
 
 
+def test_chrome_argv_takes_opt_in_flags_from_the_environment(monkeypatch):
+    monkeypatch.setenv("AGENT_REACH_CHROME_ARGS", "--no-sandbox --disable-dev-shm-usage")
+    argv = browser.chrome_argv('/chrome', 'about:blank', pipe=True)
+    assert '--no-sandbox' in argv
+    assert '--disable-dev-shm-usage' in argv
+    assert argv[-1] == 'about:blank'
+
+
+def test_chrome_argv_ignores_an_empty_flag_environment(monkeypatch):
+    monkeypatch.setenv("AGENT_REACH_CHROME_ARGS", "   ")
+    argv = browser.chrome_argv('/chrome', 'about:blank', pipe=False)
+    assert not any(arg.startswith('--no-sandbox') for arg in argv)
+    assert argv[-1] == 'about:blank'
+
+
 def test_cloak_manual_login_uses_the_same_profile_with_a_window(home, monkeypatch):
     import sys
     from types import SimpleNamespace

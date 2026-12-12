@@ -46,7 +46,10 @@ def _launch_with_pipe(chrome: str, url: str, *, headless: bool = True):
     try:
         proc = subprocess.Popen(
             browser.chrome_argv(chrome, url, pipe=True, headless=headless),
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            # Keep Chrome's own startup errors: they land in watcher.log, which
+            # the launch failure quotes ("No usable sandbox!" and the like).
+            stderr=sys.stderr,
             close_fds=False,  # Python fds are non-inheritable by default; only 3/4 get through
             preexec_fn=place_pipe,  # noqa: PLW1509 - single-threaded here
             start_new_session=True,

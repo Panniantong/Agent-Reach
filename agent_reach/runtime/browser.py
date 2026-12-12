@@ -13,6 +13,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -374,10 +375,22 @@ def chrome_argv(exe: str, url: str, *, pipe: bool, headless: bool = True) -> Lis
         argv += ["--headless=new"]
     if pipe:
         argv += ["--remote-debugging-pipe", "--enable-unsafe-extension-debugging"]
+    argv += _extra_chrome_args()
     if os.environ.get("AGENT_REACH_TEST_MOCK_KEYCHAIN") == "1":
         # Tests only (temp HOME has no login keychain). Never for real users: it changes the cookie key.
         argv += ["--use-mock-keychain", "--password-store=basic"]
     return argv + [url]
+
+
+def _extra_chrome_args() -> List[str]:
+    """Flags from AGENT_REACH_CHROME_ARGS, for environments Chrome refuses to start in.
+
+    A container without a usable sandbox aborts with "No usable sandbox!",
+    and the only way through is an opt-in flag such as --no-sandbox. Split
+    like a shell so quoted values stay one argument; empty means none.
+    """
+    raw = os.environ.get("AGENT_REACH_CHROME_ARGS", "").strip()
+    return shlex.split(raw) if raw else []
 
 
 # ── OpenCLI extension ──
