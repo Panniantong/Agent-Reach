@@ -20,6 +20,7 @@ from agent_reach.runtime.result import ReachError, classify
 @pytest.mark.parametrize("args, query, verbose", [
     (["fake", "search", "--", "-v"], "-v", False),
     (["fake", "search", "--", "--verbose"], "--verbose", False),
+    (["fake", "search", "--", "--version"], "--version", False),
     (["fake", "search", "--", "explain", "--verbose", "option"], "explain --verbose option", False),
     (["--verbose", "fake", "search", "--", "-v"], "-v", True),
     (["fake", "search", "query", "-v"], "query", True),
@@ -204,6 +205,12 @@ def test_read_routes_by_url(capsys, fake_cli):
     assert code == 0
     assert out["channel"] == "fake"
     assert out["items"][0]["title"] == "https://fake.test/a"
+
+
+def test_version_flag_matches_version_command(capsys):
+    code, out = _run(capsys, ["version"])
+    assert code == 0
+    assert _run(capsys, ["--version"]) == (code, out)
 
 
 def test_unknown_command_is_bad_input(capsys, fake_cli):
