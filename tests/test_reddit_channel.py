@@ -82,5 +82,25 @@ def test_read_url_defaults_to_public_web_and_preserves_explicit_browser(monkeypa
 
 
 
+def test_network_security_block_page_is_not_a_post(monkeypatch):
+    from agent_reach.channels import reddit
+    from agent_reach.runtime.result import UPSTREAM_BROKEN, ReachError
+
+    monkeypatch.setattr(reddit, "opencli_call", Mock())
+    monkeypatch.setattr(reddit, "opencli_items", Mock(return_value=[{"text": "You've been blocked by network security"}]))
+    with pytest.raises(ReachError) as error:
+        reddit._reddit(["read", "abc"], 1)
+    assert error.value.code == UPSTREAM_BROKEN
+
+
+def test_normal_reddit_items_pass_through(monkeypatch):
+    from agent_reach.channels import reddit
+
+    items = [{"text": "A normal Reddit post"}]
+    monkeypatch.setattr(reddit, "opencli_call", Mock())
+    monkeypatch.setattr(reddit, "opencli_items", Mock(return_value=items))
+    assert reddit._reddit(["read", "abc"], 1) == items
+
+
 def _opencli(installed=True, broken=False, ready=True, hint=""):
     return Mock(installed=installed, broken=broken, ready=ready, hint=hint)
