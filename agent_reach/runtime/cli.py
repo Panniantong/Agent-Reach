@@ -311,8 +311,9 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
         if head == "add":
             parser.add_argument("--allow-upgrade", action="store_true")
     elif head == "update":
-        parser.add_argument("--check", action="store_true")
-        parser.add_argument("--sync-only", action="store_true")
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument("--check", action="store_true")
+        mode.add_argument("--sync-only", action="store_true")
     elif head == "uninstall":
         parser.add_argument("--dry-run", action="store_true")
     elif head == "configure":
