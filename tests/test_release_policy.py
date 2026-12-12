@@ -169,6 +169,42 @@ def test_gate_lets_only_listed_reasoned_waivers_through():
     assert validate({**data, "waived": [{**waiver, "action": "nope"}]}, required, "s")  # only real actions
 
 
+def test_source_digest_covers_shipped_non_py_files_and_ignores_caches(tmp_path):
+    from scripts.check_release_acceptance import source_digest
+
+    pkg = tmp_path / "agent_reach"
+    (pkg / "scripts").mkdir(parents=True)
+    (pkg / "skill" / "references").mkdir(parents=True)
+    (pkg / "__init__.py").write_text('__version__ = "1.0.0"\n', encoding="utf-8")
+    sh_file = pkg / "scripts" / "helper.sh"
+    sh_file.write_text("#!/bin/sh\necho v1\n", encoding="utf-8")
+    md_file = pkg / "skill" / "SKILL.md"
+    md_file.write_text("# Skill v1\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "agent-reach"\n', encoding="utf-8")
+    (tmp_path / "constraints.txt").write_text("requests==2.32.3\n", encoding="utf-8")
+
+    baseline = source_digest(tmp_path)
+
+    # Caches, bytecode, macOS metadata, and excluded api/ files must not change the digest.
+    (pkg / "__pycache__").mkdir()
+    (pkg / "__pycache__" / "mod.cpython-312.pyc").write_bytes(b"\x00\x01")
+    (pkg / "stale.pyc").write_bytes(b"\x02\x03")
+    (pkg / ".DS_Store").write_bytes(b"meta")
+    (pkg / "api").mkdir()
+    (pkg / "api" / "ignored.py").write_text("x = 1\n", encoding="utf-8")
+    assert source_digest(tmp_path) == baseline
+
+    # Editing a shipped shell script must invalidate the digest.
+    sh_file.write_text("#!/bin/sh\necho v2\n", encoding="utf-8")
+    after_sh = source_digest(tmp_path)
+    assert after_sh != baseline
+
+    # Editing a shipped skill Markdown file must invalidate the digest.
+    md_file.write_text("# Skill v2\n", encoding="utf-8")
+    after_md = source_digest(tmp_path)
+    assert after_md != after_sh
+
+
 
 def test_install_and_uninstall_preserve_preexisting_unrecorded_cache(monkeypatch):
     cache = state.root() / "cache"
