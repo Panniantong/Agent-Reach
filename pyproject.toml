@@ -4,7 +4,7 @@ version = "1.6.2"
 description = "Internet access for AI agents: one CLI with JSON output to search and read the web, YouTube, GitHub, V2EX and more."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{name = "Neo Reid"}]
 keywords = [
     "ai-agent", "llm-tools", "agent-infrastructure",
@@ -20,7 +20,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Internet :: WWW/HTTP",
@@ -31,7 +30,7 @@ dependencies = [
     "requests>=2.28",
     "loguru>=0.7",
     "pyyaml>=6.0",
-    "yt-dlp[default]==2026.8.19",
+    "yt-dlp[default]==2026.11.23",
 ]
 
 [project.optional-dependencies]
@@ -59,7 +58,7 @@ build-backend = "hatchling.build"
 packages = ["agent_reach"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
@@ -67,7 +66,7 @@ select = ["E", "F", "I"]
 ignore = ["E501"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
