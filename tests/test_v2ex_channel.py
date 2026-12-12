@@ -21,6 +21,7 @@ import pytest
 
 from agent_reach.channels import v2ex as v2
 from agent_reach.channels.v2ex import V2EXChannel
+from agent_reach.runtime import cli
 from agent_reach.runtime.dispatch import run_action
 
 # --- can_handle ---
@@ -31,6 +32,38 @@ def test_can_handle_matches_v2ex_hosts():
         assert ch.can_handle(url) is True, url
     for url in ["https://example.com", "https://twitter.com", ""]:
         assert ch.can_handle(url) is False, url
+
+
+@pytest.mark.parametrize("command", [("read",), ("v2ex", "read")])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "https://v2ex.com/t/123",
+        "https://www.v2ex.com/t/123",
+        "https://global.v2ex.com/t/123?p=2#r_456",
+        "https://edge.v2ex.com/t/123",
+    ],
+)
+def test_read_accepts_v2ex_topic_hosts(command, target, monkeypatch, capsys):
+    responses = {
+        "https://www.v2ex.com/api/topics/show.json?id=123": [
+            {"id": 123, "title": "Example topic", "content": "Topic text"},
+        ],
+        "https://www.v2ex.com/api/replies/show.json?topic_id=123&page=1": [
+            {"member": {"username": "example"}, "content": "Example reply"},
+        ],
+    }
+    monkeypatch.setattr(v2, "_get_json", responses.__getitem__)
+
+    exit_code = cli.main([*command, target])
+    result = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 0, result["error"]
+    assert result["ok"] is True
+    assert result["channel"] == "v2ex"
+    assert result["backend"] == "v2ex-api"
+    assert result["items"][0]["title"] == "Example topic"
+    assert result["items"][0]["text"] == "Topic text\n\n@example: Example reply"
 
 
 # --- check() ---

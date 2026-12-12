@@ -141,7 +141,7 @@ def _get_json(url: str) -> Any:
         return _get_json_with_curl(url)
 
 
-_TOPIC_URL_RE = re.compile(r"^(?:https?://)?(?:www\.)?v2ex\.com/t/(\d+)")
+_TOPIC_URL_RE = re.compile(r"^(?:https?://)?(?:(?:www|global|edge)\.)?v2ex\.com/t/(\d+)")
 
 
 def _parse_topic_id(target: str) -> int:
