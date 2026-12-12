@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, cast
 
 from agent_reach.channels import get_all_channels
@@ -324,9 +325,10 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
     except _ArgError as exc:
         return _bad_input(None, head, str(exc))
     if head == "setup":
+        cli_path = str(Path(sys.argv[0]).absolute()) if sys.argv and sys.argv[0] else None
         if ns.text:
             try:
-                result = manage.setup()
+                result = manage.setup(cli_path=cli_path)
             except ReachError as err:
                 sys.stdout.write(f"安装未完成：{err.code} {err.message}\n{err.hint or ''}\n")
                 return 1
@@ -337,7 +339,7 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
             if report.get('write_error'):
                 sys.stdout.write(f"\n{report['write_error']}\n")
             return 0 if all(row['ok'] for row in result['default_channels']) else 1
-        return _mgmt(head, manage.setup)
+        return _mgmt(head, manage.setup, cli_path=cli_path)
     if head == "add":
         return _mgmt(head, manage.add, ns.channel, allow_upgrade=ns.allow_upgrade)
     if head == "remove":
