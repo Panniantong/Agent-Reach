@@ -55,6 +55,7 @@ For agents:
   --backend public-web                  public access only; no browser fallback
 
 For the user:
+  agent-reach version                     show the version and install method (also --version)
   agent-reach setup [--text]              install defaults and skill; --text displays the capability tables
   agent-reach add <channel>               install channel dependencies and prepare its browser
   agent-reach remove <channel>            remove a channel (defaults too) and what only it used
@@ -558,6 +559,8 @@ def main(argv: Sequence[str]) -> int:
     _SHOW_NOTICE = argv[0] != "update"
     _apply_saved_proxy()
     head, rest = argv[0], argv[1:]
+    if head == "--version":
+        head = "version"
     if head == "channels":
         return _cmd_channels(rest)
     if head == "check":
