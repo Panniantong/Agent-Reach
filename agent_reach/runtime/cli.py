@@ -2,7 +2,7 @@
 
 Agent commands:      <channel> <action>, read <url>, channels
 Management commands: setup, add, remove, login, logout, browser, skill, doctor,
-                     check, update, uninstall, configure, version
+                     check, update, uninstall, configure, version, serve
 
 Everything prints one JSON object to stdout so agents never parse prose; logs
 go to stderr. Exit code 0 = ok, 1 = error. Exceptions for humans: `help`, and
@@ -62,6 +62,8 @@ For the user:
   agent-reach browser setup|status|stop   headless shared browser; login opens a window
   agent-reach browser profiles|use ID    choose an existing local login source
   agent-reach skill [link|unlink <dir>]   where the agent skill is; link it for another AI, or unlink one for good
+  agent-reach serve --searxng [--host H] [--port N]
+                                          read-only SearXNG-compatible /search for gateways; loopback by default
   agent-reach doctor [--text]             status of every channel and installed tool versions (no network)
   agent-reach check [channel] [--text]    live-test channels; --search tests search/jobs only
   agent-reach update [--check]            upgrade Agent Reach, every added channel's tools and the skill
@@ -296,6 +298,37 @@ def _cmd_skill(args: Sequence[str]) -> int:
     if args[0] == "unlink":
         return _mgmt("skill unlink", manage.unlink_skill, args[1])
     return _mgmt("skill link", manage.link_skill, args[1])
+
+
+def _cmd_serve(args: Sequence[str]) -> int:
+    from . import serve
+
+    parser = _Parser(prog="serve", add_help=False)
+    parser.add_argument("--searxng", action="store_true")
+    parser.add_argument("--host", default=serve.DEFAULT_HOST)
+    parser.add_argument("--port", type=int, default=serve.DEFAULT_PORT)
+    try:
+        ns = parser.parse_args(list(args))
+    except _ArgError as exc:
+        return _bad_input(None, "serve", f"{exc}; usage: agent-reach serve --searxng [--host HOST] [--port PORT]")
+    if not ns.searxng:
+        return _bad_input(None, "serve", "missing mode; usage: agent-reach serve --searxng [--host HOST] [--port PORT]")
+    if not 1 <= ns.port <= 65535:
+        return _bad_input(None, "serve", f"port must be 1-65535, got {ns.port}")
+    try:
+        server = serve.build_server(ns.host, ns.port)
+    except OSError as exc:
+        return _emit(envelope(channel=None, action="serve", error=ReachError(UPSTREAM_BROKEN, f"cannot listen on {ns.host}:{ns.port}: {exc}")))
+    _emit(
+        {
+            "schema_version": SCHEMA_VERSION,
+            "ok": True,
+            "action": "serve",
+            "result": {"mode": "searxng", "url": serve.url(server), "channel": serve.SEARCH_CHANNEL},
+            "error": None,
+        }
+    )
+    return serve.serve_forever(server)
 
 
 def _cmd_management(head: str, args: Sequence[str]) -> int:
@@ -574,6 +607,8 @@ def main(argv: Sequence[str]) -> int:
         return _cmd_doctor(rest)
     if head == "skill":
         return _cmd_skill(rest)
+    if head == "serve":
+        return _cmd_serve(rest)
     if head in _MANAGEMENT:
         return _cmd_management(head, rest)
     channel = _channel(head)
