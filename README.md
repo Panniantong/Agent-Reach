@@ -158,6 +158,21 @@ Agent Reach 装的所有东西（各渠道的工具、登录、设置）都放�
 
 ---
 
+## 给网关用：SearXNG 兼容的本地服务
+
+有的联网搜索网关（比如 Magpie）只认 SearXNG 兼容的 HTTP 接口。这种情况可以在你自己的终端里跑一个只读的本地服务，把网关的搜索地址填过来：
+
+```bash
+agent-reach serve --searxng --port 8080
+```
+
+- 默认只监听 `127.0.0.1`，别的电脑连不上；要换地址加 `--host`。
+- 只暴露网页搜索：`GET /search?q=关键词&format=json` 返回 `{"query": ..., "number_of_results": ..., "results": [{"url", "title", "content"}]}`。
+- 只读，不登录、不写任何东西；上游报限流、风控或超时时直接返回 429 / 502 / 504 和 `error.code`，不在后台循环重试。
+- 缺 `q`、或者 `format` 不是 `json` 时返回 400。
+
+---
+
 ## 设计理念
 
 ### 🔌 每个平台 = 首选 + 备选的有序工具列表

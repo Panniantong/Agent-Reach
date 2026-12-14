@@ -158,6 +158,21 @@ When something goes wrong, your agent tells you which platform, why, and what to
 
 ---
 
+## For gateways: a SearXNG-compatible local search service
+
+Some web-search gateways (Magpie, for example) only speak the SearXNG HTTP API. Run a read-only local listener in your own terminal and point the gateway's search setting at it:
+
+```bash
+agent-reach serve --searxng --port 8080
+```
+
+- Loopback only by default (`127.0.0.1`), so other machines cannot reach it; add `--host` to change that.
+- Only web search is exposed: `GET /search?q=...&format=json` answers `{"query": ..., "number_of_results": ..., "results": [{"url", "title", "content"}]}`.
+- Read-only: no login, no writes. A rate limit, platform block or timeout comes back as 429 / 502 / 504 with `error.code`, and nothing retries in the background.
+- A missing `q`, or a `format` other than `json`, answers 400.
+
+---
+
 ## Design Philosophy
 
 ### 🔌 Every platform = an ordered list of tools (primary + fallbacks)
