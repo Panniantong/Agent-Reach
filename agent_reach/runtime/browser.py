@@ -9,6 +9,8 @@ and closes it after 600 seconds without use. Website adapters stay upstream.
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import hmac
 import json
 import os
 import platform
@@ -418,6 +420,16 @@ def refresh_extension(*, upgrade: bool = False) -> dict:
     try:
         archive = work / "extension.zip"
         _download(asset["browser_download_url"], archive)
+        if "digest" in asset:
+            digest = asset["digest"]
+            if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest, re.I | re.ASCII):
+                raise ValueError(f"invalid or unsupported digest for {asset['name']}")
+            checksum = hashlib.sha256()
+            with archive.open("rb") as stream:
+                while chunk := stream.read(1024 * 1024):
+                    checksum.update(chunk)
+            if not hmac.compare_digest(checksum.hexdigest(), digest.split(":")[1].lower()):
+                raise ValueError(f"checksum mismatch for {asset['name']}")
         unpacked = work / "unpacked"
         unpacked.mkdir()
         _unzip(archive, unpacked)
