@@ -225,3 +225,29 @@ def test_read_without_chapters_leaves_text_unchanged(monkeypatch):
         [item] = YouTubeChannel()._ytdlp_read(target="abcdefghijk", timeout=5)
         assert item["text"] == "About this video"
         assert item["raw"]["chapters"] is None
+
+
+def test_timestamped_paragraph_edge_is_exact():
+    from agent_reach.channels.youtube import vtt_to_timestamped_text
+
+    vtt = "WEBVTT\n\n00:02.001 --> 00:03.000\na\n\n00:32.001 --> 00:33.000\nb\n"
+    assert vtt_to_timestamped_text(vtt) == "[0:02] a\n[0:32] b"
+
+
+def test_subtitle_timestamps_must_be_zero_or_one():
+    import pytest
+
+    from agent_reach.runtime.result import ReachError
+
+    ch = YouTubeChannel()
+    ch.validate_params("subtitle", {"target": "jNQXAC9IVRw", "timestamps": 1})
+    with pytest.raises(ReachError):
+        ch.validate_params("subtitle", {"target": "jNQXAC9IVRw", "timestamps": 2})
+
+
+def test_read_skips_chapter_block_when_description_lists_them():
+    from agent_reach.channels.youtube import _lists_chapters
+
+    chapters = [{"title": "Intro", "start_time": 0}, {"title": "Main", "start_time": 75}]
+    assert _lists_chapters("0:00 Intro\n1:15 Main", chapters)
+    assert not _lists_chapters("A video about things", chapters)
