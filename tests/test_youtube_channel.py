@@ -109,3 +109,119 @@ def test_ytdlp_uses_system_trust_store_when_ssl_cert_file_is_set(monkeypatch):
     monkeypatch.setenv("SSL_CERT_FILE", "/etc/ssl/corp-bundle.pem")
     argv = youtube._ytdlp_argv("--version")
     assert argv[argv.index("--compat-options") + 1] == "no-certifi"
+
+
+# --- subtitle timestamps and chapters ---
+
+_ROLLING_VTT = (
+    "WEBVTT\nKind: captions\nLanguage: en\n\n"
+    "00:00:01.000 --> 00:00:03.000\nhello world\n\n"
+    "00:00:03.000 --> 00:00:05.000\nhello world\nsecond line\n\n"
+    "00:00:12.000 --> 00:00:14.000\nsecond line\nthird &amp; last\n\n"
+    "00:00:31.000 --> 00:00:33.000\nnext paragraph\n\n"
+    "00:01:05.500 --> 00:01:07.000\n<c>much later</c>\n"
+)
+
+
+def test_timestamped_text_groups_cues_into_30_second_paragraphs():
+    from agent_reach.channels.youtube import vtt_to_timestamped_text
+
+    assert vtt_to_timestamped_text(_ROLLING_VTT) == (
+        "[0:01] hello world second line third & last\n"
+        "[0:31] next paragraph\n"
+        "[1:05] much later"
+    )
+
+
+def test_timestamped_text_switches_to_hours_after_one_hour():
+    from agent_reach.channels.youtube import vtt_to_timestamped_text
+
+    vtt = (
+        "WEBVTT\n\n"
+        "00:59:58.000 --> 01:00:00.000\nalmost\n\n"
+        "01:00:40.000 --> 01:00:42.000\nthere\n\n"
+        "02:03:04.000 --> 02:03:06.000\nlate\n"
+    )
+    assert vtt_to_timestamped_text(vtt) == "[59:58] almost\n[1:00:40] there\n[2:03:04] late"
+
+
+def test_timestamped_text_of_empty_vtt_is_empty():
+    from agent_reach.channels.youtube import vtt_to_timestamped_text
+
+    assert vtt_to_timestamped_text("WEBVTT\n") == ""
+
+
+def test_plain_text_is_unchanged_by_timestamp_support():
+    from agent_reach.channels.youtube import vtt_to_text
+
+    assert vtt_to_text(_ROLLING_VTT) == (
+        "hello world\nsecond line\nthird & last\nnext paragraph\nmuch later"
+    )
+
+
+def _fake_subtitle_run(monkeypatch, vtt):
+    from agent_reach.channels import youtube
+
+    def fake(args, timeout, cwd=None):
+        Path(cwd, "abcdefghijk.en.vtt").write_text(vtt, encoding="utf-8")
+        return "A title\n"
+
+    monkeypatch.setattr(youtube, "_run_ytdlp", fake)
+
+
+def test_subtitle_timestamps_param_is_optional_and_off_by_default():
+    action = next(a for a in YouTubeChannel.actions if a.name == "subtitle")
+    param = next(p for p in action.params if p.name == "timestamps")
+    assert (param.required, param.type, param.default) == (False, int, 0)
+
+
+def test_subtitle_output_is_plain_by_default(monkeypatch):
+    _fake_subtitle_run(monkeypatch, _ROLLING_VTT)
+    [item] = YouTubeChannel()._ytdlp_subtitle(target="abcdefghijk", lang="en", timeout=5)
+    assert item["text"].splitlines()[0] == "hello world"
+    assert "[" not in item["text"]
+    assert item["raw"] == {"lang": "en"}
+
+
+def test_subtitle_timestamps_flag_adds_time_prefixes(monkeypatch):
+    _fake_subtitle_run(monkeypatch, _ROLLING_VTT)
+    [item] = YouTubeChannel()._ytdlp_subtitle(target="abcdefghijk", lang="en", timeout=5, timestamps=1)
+    assert item["text"].splitlines()[0] == "[0:01] hello world second line third & last"
+
+
+def _fake_read_run(monkeypatch, info):
+    import json
+
+    from agent_reach.channels import youtube
+
+    monkeypatch.setattr(youtube, "_run_ytdlp", lambda args, timeout, cwd=None: json.dumps(info))
+
+
+def test_read_includes_chapters_in_raw_and_text(monkeypatch):
+    _fake_read_run(monkeypatch, {
+        "title": "T", "webpage_url": "https://www.youtube.com/watch?v=abcdefghijk",
+        "description": "About this video",
+        "chapters": [
+            {"title": "Intro", "start_time": 0.0, "end_time": 62.0},
+            {"title": "Deep dive", "start_time": 62.0, "end_time": 4000.0},
+            {"title": "Outro", "start_time": 3725.4, "end_time": 4000.0},
+        ],
+    })
+    [item] = YouTubeChannel()._ytdlp_read(target="abcdefghijk", timeout=5)
+    assert item["raw"]["chapters"] == [
+        {"title": "Intro", "start_time": 0},
+        {"title": "Deep dive", "start_time": 62},
+        {"title": "Outro", "start_time": 3725},
+    ]
+    assert item["text"] == "About this video\n\nChapters:\n0:00 Intro\n1:02 Deep dive\n1:02:05 Outro"
+    assert item["raw"]["id"] is None  # existing raw keys are still there
+
+
+def test_read_without_chapters_leaves_text_unchanged(monkeypatch):
+    for info_chapters in (None, []):
+        _fake_read_run(monkeypatch, {
+            "title": "T", "description": "About this video", "chapters": info_chapters,
+        })
+        [item] = YouTubeChannel()._ytdlp_read(target="abcdefghijk", timeout=5)
+        assert item["text"] == "About this video"
+        assert item["raw"]["chapters"] is None

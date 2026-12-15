@@ -23,7 +23,7 @@ from .base import Action, Channel, Param
 
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _VTT_TIME_RE = re.compile(
-    r"^(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}[ \t]+-->[ \t]+"
+    r"^((?:\d{2,}:)?\d{2}:\d{2}\.\d{3})[ \t]+-->[ \t]+"
     r"(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}(?:[ \t]|$)"
 )
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -81,9 +81,26 @@ def _iso_date(yyyymmdd) -> str:
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else ""
 
 
-def vtt_to_text(vtt: str) -> str:
-    """Plain text from WebVTT: drop headers, timings, tags; collapse auto-caption repeats."""
-    out: list[str] = []
+def _vtt_seconds(stamp: str) -> float:
+    parts = [float(x) for x in stamp.split(":")]
+    seconds = 0.0
+    for part in parts:
+        seconds = seconds * 60 + part
+    return seconds
+
+
+def _clock(seconds: float) -> str:
+    """m:ss, or h:mm:ss from one hour on."""
+    total = int(seconds)
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+def _vtt_cues(vtt: str) -> list:
+    """(start seconds, text line) per caption line; collapses auto-caption repeats."""
+    out: list[tuple[float, str]] = []
+    start = 0.0
     in_cue = False
     block_start = True
     metadata = False
@@ -97,16 +114,52 @@ def vtt_to_text(vtt: str) -> str:
             metadata = s in {"NOTE", "STYLE", "REGION"} or s.startswith(("NOTE ", "NOTE\t"))
         if metadata:
             continue
-        if _VTT_TIME_RE.match(s):
+        timing = _VTT_TIME_RE.match(s)
+        if timing:
             in_cue = True
+            start = _vtt_seconds(timing.group(1))
             continue
         if not in_cue:
             # Headers and optional cue identifiers precede the timing line.
             continue
         s = html.unescape(_TAG_RE.sub("", s)).strip()
-        if s and (not out or out[-1] != s):
-            out.append(s)
-    return "\n".join(out)
+        if s and (not out or out[-1][1] != s):
+            out.append((start, s))
+    return out
+
+
+def vtt_to_text(vtt: str) -> str:
+    """Plain text from WebVTT: drop headers, timings, tags; collapse auto-caption repeats."""
+    return "\n".join(line for _, line in _vtt_cues(vtt))
+
+
+def vtt_to_timestamped_text(vtt: str, interval: float = 30.0) -> str:
+    """Like vtt_to_text, but grouped into paragraphs of about `interval` seconds, each led by `[m:ss]`."""
+    paragraphs: list[str] = []
+    began = 0.0
+    words: list[str] = []
+    for start, line in _vtt_cues(vtt):
+        if words and start - began >= interval:
+            paragraphs.append(" ".join(words))
+            words = []
+        if not words:
+            began = start
+            words.append(f"[{_clock(start)}]")
+        words.append(line)
+    if words:
+        paragraphs.append(" ".join(words))
+    return "\n".join(paragraphs)
+
+
+def _chapters(info: dict) -> list:
+    """Compact [{title, start_time}] from yt-dlp's `chapters` (None when the video has none)."""
+    out = []
+    for ch in info.get("chapters") or []:
+        title = str(ch.get("title") or "").strip()
+        start = ch.get("start_time")
+        if title and isinstance(start, (int, float)) and not isinstance(start, bool):
+            out.append({"title": title, "start_time": int(start)})
+    return out
 
 
 class YouTubeChannel(Channel):
@@ -140,6 +193,10 @@ class YouTubeChannel(Channel):
             (
                 Param("target", "video link or id"),
                 Param("lang", "preferred languages, comma separated", required=False, default="zh-Hans,zh,en,en-orig"),
+                Param(
+                    "timestamps", "1 = paragraphs of about 30 s, each led by [m:ss]",
+                    required=False, type=int, default=0,
+                ),
             ),
             (("yt-dlp", "_ytdlp_subtitle"),),
             live_test={"target": "https://www.youtube.com/watch?v=jNQXAC9IVRw"},
@@ -163,14 +220,19 @@ class YouTubeChannel(Channel):
     def _ytdlp_read(self, *, target: str, timeout: float) -> list:
         out = _run_ytdlp(["--dump-json", "--skip-download", _video_url(target)], timeout)
         info = json.loads(out.splitlines()[-1])
+        chapters = _chapters(info)
+        text = info.get("description")
+        if chapters:
+            listing = "\n".join(f"{_clock(c['start_time'])} {c['title']}" for c in chapters)
+            text = f"{text}\n\nChapters:\n{listing}" if text else f"Chapters:\n{listing}"
         return [
             make_item(
                 title=info.get("title"),
                 url=info.get("webpage_url"),
                 author=info.get("uploader") or info.get("channel"),
                 published_at=_iso_date(info.get("upload_date")),
-                text=info.get("description"),
-                raw={k: info.get(k) for k in _RAW_KEYS},
+                text=text,
+                raw={**{k: info.get(k) for k in _RAW_KEYS}, "chapters": chapters or None},
             )
         ]
 
@@ -193,7 +255,7 @@ class YouTubeChannel(Channel):
             )
         return items
 
-    def _ytdlp_subtitle(self, *, target: str, lang: str, timeout: float) -> list:
+    def _ytdlp_subtitle(self, *, target: str, lang: str, timeout: float, timestamps: int = 0) -> list:
         url = _video_url(target)
         wanted = [x.strip() for x in lang.split(",") if x.strip()]
         with private_temporary_directory(prefix="agent-reach-subs-") as tmp:
@@ -219,7 +281,8 @@ class YouTubeChannel(Channel):
 
             best = min(files, key=rank)
             with open(os.path.join(tmp, best), encoding="utf-8", errors="replace") as fh:
-                text = vtt_to_text(fh.read())
+                convert = vtt_to_timestamped_text if timestamps else vtt_to_text
+                text = convert(fh.read())
         title = next((ln for ln in out.splitlines() if ln.strip()), None)
         code = best.rsplit(".", 2)[-2] if best.count(".") >= 2 else None
         return [make_item(title=title, url=url, text=text, raw={"lang": code})]
