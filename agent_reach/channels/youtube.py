@@ -163,12 +163,14 @@ def _iso_date(yyyymmdd) -> str:
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else ""
 
 
-def _vtt_seconds(stamp: str) -> float:
-    parts = [float(x) for x in stamp.split(":")]
-    seconds = 0.0
-    for part in parts:
-        seconds = seconds * 60 + part
-    return seconds
+def _vtt_ms(stamp: str) -> int:
+    """Milliseconds from a WebVTT timestamp ([hh:]mm:ss.ttt); integers keep paragraph edges exact."""
+    *hm, sec = stamp.split(":")
+    whole, _, frac = sec.partition(".")
+    total = 0
+    for part in hm:
+        total = total * 60 + int(part)
+    return (total * 60 + int(whole)) * 1000 + int(frac or 0)
 
 
 def _clock(seconds: float) -> str:
@@ -180,9 +182,9 @@ def _clock(seconds: float) -> str:
 
 
 def _vtt_cues(vtt: str) -> list:
-    """(start seconds, text line) per caption line; collapses auto-caption repeats."""
-    out: list[tuple[float, str]] = []
-    start = 0.0
+    """(start ms, text line) per caption line; collapses auto-caption repeats."""
+    out: list[tuple[int, str]] = []
+    start = 0
     in_cue = False
     block_start = True
     metadata = False
@@ -199,7 +201,7 @@ def _vtt_cues(vtt: str) -> list:
         timing = _VTT_TIME_RE.match(s)
         if timing:
             in_cue = True
-            start = _vtt_seconds(timing.group(1))
+            start = _vtt_ms(timing.group(1))
             continue
         if not in_cue:
             # Headers and optional cue identifiers precede the timing line.
@@ -215,18 +217,18 @@ def vtt_to_text(vtt: str) -> str:
     return "\n".join(line for _, line in _vtt_cues(vtt))
 
 
-def vtt_to_timestamped_text(vtt: str, interval: float = 30.0) -> str:
+def vtt_to_timestamped_text(vtt: str, interval: int = 30) -> str:
     """Like vtt_to_text, but grouped into paragraphs of about `interval` seconds, each led by `[m:ss]`."""
     paragraphs: list[str] = []
-    began = 0.0
+    began = 0
     words: list[str] = []
     for start, line in _vtt_cues(vtt):
-        if words and start - began >= interval:
+        if words and start - began >= interval * 1000:
             paragraphs.append(" ".join(words))
             words = []
         if not words:
             began = start
-            words.append(f"[{_clock(start)}]")
+            words.append(f"[{_clock(start // 1000)}]")
         words.append(line)
     if words:
         paragraphs.append(" ".join(words))
@@ -242,6 +244,12 @@ def _chapters(info: dict) -> list:
         if title and isinstance(start, (int, float)) and not isinstance(start, bool):
             out.append({"title": title, "start_time": int(start)})
     return out
+
+
+def _lists_chapters(description, chapters: list) -> bool:
+    """YouTube builds chapters from timestamps in the description; don't repeat them."""
+    text = str(description or "")
+    return all(_clock(c["start_time"]) in text for c in chapters[:3])
 
 
 class YouTubeChannel(Channel):
@@ -292,6 +300,10 @@ class YouTubeChannel(Channel):
         ),
     )
 
+    def validate_params(self, action, params):
+        if action == "subtitle" and params.get("timestamps", 0) not in (0, 1):
+            raise ReachError(BAD_INPUT, "timestamps must be 0 or 1")
+
     def can_handle(self, url: str) -> bool:
         from agent_reach.utils.url import host_matches
 
@@ -304,7 +316,7 @@ class YouTubeChannel(Channel):
         info = json.loads(out.splitlines()[-1])
         chapters = _chapters(info)
         text = info.get("description")
-        if chapters:
+        if chapters and not _lists_chapters(text, chapters):
             listing = "\n".join(f"{_clock(c['start_time'])} {c['title']}" for c in chapters)
             text = f"{text}\n\nChapters:\n{listing}" if text else f"Chapters:\n{listing}"
         return [
