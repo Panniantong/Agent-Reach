@@ -412,7 +412,25 @@ def test_comments_map_fields_and_skip_replies(monkeypatch):
     assert first["published_at"] == "2023-11-14T22:13:20Z"
     assert first["url"] == "https://www.youtube.com/watch?v=jNQXAC9IVRw&lc=a1"
     assert first["raw"] == {"id": "a1", "video_id": "jNQXAC9IVRw", "like_count": 5,
-                            "is_pinned": True, "author_is_uploader": True}
+                            "is_pinned": True, "author_is_uploader": True,
+                            "time_text": None, "timestamp_approximate": True}
+
+
+def test_comments_keep_youtube_relative_time(monkeypatch):
+    result, _ = _run_comments(monkeypatch, [
+        _comment("a1", "dated", _time_text="7 years ago"),
+        _comment("b2", "undated", timestamp=None),
+    ])
+    dated, undated = result["items"]
+    assert dated["raw"]["time_text"] == "7 years ago" and dated["raw"]["timestamp_approximate"]
+    assert not undated["published_at"] and undated["raw"]["timestamp_approximate"] is False
+
+
+def test_comments_stay_on_one_video_and_refuse_playlists(monkeypatch):
+    _, calls = _run_comments(monkeypatch, [], {"target": "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1"})
+    assert "--no-playlist" in calls[0]
+    result, calls = _run_comments(monkeypatch, [], {"target": "https://www.youtube.com/playlist?list=PL1"})
+    assert result["error"]["code"] == "BAD_INPUT" and calls == []
 
 
 def test_comments_pass_limit_and_sort_to_ytdlp(monkeypatch):

@@ -8,6 +8,7 @@ import re
 import shutil
 import sys
 import time
+from urllib.parse import urlsplit
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
@@ -335,10 +336,13 @@ class YouTubeChannel(Channel):
     def _ytdlp_comments(self, *, target: str, limit: int, sort: str, timeout: float) -> list:
         self.validate_params("comments", {"limit": limit, "sort": sort})
         # max_comments=<total>,<parents>,<replies>,<replies per thread>: ask for top-level only.
+        url = _video_url(target)
+        if urlsplit(url).path.rstrip("/") == "/playlist":
+            raise ReachError(BAD_INPUT, "comments needs a video link, not a playlist")
         extractor_args = f"youtube:max_comments={limit},{limit},0,0;comment_sort={sort}"
         out = _run_ytdlp(
-            ["--dump-json", "--skip-download", "--write-comments", "--extractor-args", extractor_args,
-             _video_url(target)],
+            ["--dump-json", "--skip-download", "--no-playlist", "--write-comments",
+             "--extractor-args", extractor_args, url],
             timeout,
         )
         info = json.loads(out.splitlines()[-1])
@@ -360,6 +364,9 @@ class YouTubeChannel(Channel):
                         "like_count": c.get("like_count"),
                         "is_pinned": c.get("is_pinned"),
                         "author_is_uploader": c.get("author_is_uploader"),
+                        # YouTube only says "7 years ago"; yt-dlp turns that into a timestamp.
+                        "time_text": c.get("_time_text"),
+                        "timestamp_approximate": c.get("timestamp") is not None,
                     },
                 )
             )
