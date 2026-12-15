@@ -494,8 +494,14 @@ def _write_copy(target: Path, text: str) -> None:
     references = target / "references"
     ensure_no_symlink_path(references, "skill references")
     references.mkdir(exist_ok=True)
-    for source in files("agent_reach").joinpath("skill").joinpath("references").iterdir():
+    packaged = files("agent_reach").joinpath("skill").joinpath("references")
+    # English reference docs live in references/en/ under the same names, so the
+    # links in SKILL_en.md stay valid; a name with no English copy keeps the default.
+    english = packaged.joinpath("en") if _skill_lang() == "en" else None
+    for source in packaged.iterdir():
         if source.is_file() and source.name.endswith(".md"):
+            if english is not None and english.joinpath(source.name).is_file():
+                source = english.joinpath(source.name)
             atomic_write_private_text(references / source.name, source.read_text("utf-8"))
             written.append(str(references / source.name))
     state.mutate(lambda data: data["skill"].setdefault("files", {}).update({str(target): written}))
