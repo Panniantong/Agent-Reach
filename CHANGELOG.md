@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+中文：
+
+- 当 GitHub API 不可用或被拒绝（限流、代理或网络策略）时，安装 OpenCLI 扩展不再失败：改为从仓库标签和普通的 github.com 发布下载链接找到最新版本。之前这种情况下加上 Twitter 等浏览器渠道会报错 “could not find the OpenCLI extension release: HTTP Error 403”。
+
+English:
+
+- Installing the OpenCLI extension no longer fails when the GitHub API is unreachable or refused (rate limits, proxies or network policies): it falls back to the repository's tags and plain github.com release download links. Before, adding Twitter and other browser channels failed there with "could not find the OpenCLI extension release: HTTP Error 403".
+
 ## [1.6.2] - 2026-12-12
 
 中文：

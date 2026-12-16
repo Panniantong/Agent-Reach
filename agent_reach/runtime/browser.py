@@ -70,6 +70,12 @@ _LOCK_WAIT = START_WAIT + 30.0
 _STORE_WAIT = 180.0
 
 OPENCLI_RELEASE_API = "https://api.github.com/repos/jackwener/OpenCLI/releases/latest"
+#: Fallback when the GitHub API is unreachable or refused: tags over git smart HTTP,
+#: the extension version from raw.githubusercontent.com, the asset from a plain release link.
+OPENCLI_TAGS_URL = "https://github.com/jackwener/OpenCLI.git/info/refs?service=git-upload-pack"
+OPENCLI_PACKAGE_URL = "https://raw.githubusercontent.com/jackwener/OpenCLI/{tag}/extension/package.json"
+OPENCLI_ASSET_URL = "https://github.com/jackwener/OpenCLI/releases/download/{tag}/{name}"
+_STABLE_TAG_RE = re.compile(rb"refs/tags/(v(\d+)\.(\d+)\.(\d+))\n")
 _EXTENSION_ASSET_RE = re.compile(r"^opencli-extension-.*\.zip$")
 _USER_AGENT = "agent-reach"
 
@@ -383,6 +389,28 @@ def chrome_argv(exe: str, url: str, *, pipe: bool, headless: bool = True) -> Lis
 # ── OpenCLI extension ──
 
 
+def _latest_extension_asset() -> dict:
+    """The newest `opencli-extension-*.zip` release asset as {"name", "browser_download_url"}.
+
+    Asks the GitHub API first; if that fails (rate limit, proxy or policy refusal), works it
+    out without the API from the newest stable tag and the extension version at that tag.
+    """
+    try:
+        release = json.loads(_fetch(OPENCLI_RELEASE_API))
+        return next(a for a in release.get("assets", []) if _EXTENSION_ASSET_RE.match(a.get("name", "")))
+    except Exception as api_exc:  # noqa: BLE001
+        try:
+            tags = _STABLE_TAG_RE.findall(_fetch(OPENCLI_TAGS_URL))
+            if not tags:
+                raise ValueError("no release tags found")
+            tag = max(tags, key=lambda t: tuple(int(n) for n in t[1:]))[0].decode()
+            version = json.loads(_fetch(OPENCLI_PACKAGE_URL.format(tag=tag)))["version"]
+            name = f"opencli-extension-v{version}.zip"
+            return {"name": name, "browser_download_url": OPENCLI_ASSET_URL.format(tag=tag, name=name)}
+        except Exception as fallback_exc:  # noqa: BLE001
+            raise RuntimeError(f"{api_exc}; fallback without the GitHub API: {fallback_exc}") from None
+
+
 def extension_version() -> Optional[str]:
     try:
         return json.loads((extension_dir() / "manifest.json").read_text("utf-8")).get("version")
@@ -402,8 +430,7 @@ def refresh_extension(*, upgrade: bool = False) -> dict:
     if current and not upgrade:
         return {"version": current, "updated": False}
     try:
-        release = json.loads(_fetch(OPENCLI_RELEASE_API))
-        asset = next(a for a in release.get("assets", []) if _EXTENSION_ASSET_RE.match(a.get("name", "")))
+        asset = _latest_extension_asset()
     except Exception as exc:  # noqa: BLE001
         if current:
             return {"version": current, "updated": False}

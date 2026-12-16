@@ -9,6 +9,7 @@ import zipfile
 import pytest
 
 from agent_reach.runtime import browser, cdp
+from agent_reach.runtime.result import ReachError
 
 
 @pytest.fixture
@@ -54,6 +55,41 @@ def test_extension_installs_at_a_stable_path_and_refreshes_only_on_new_release(h
     assert browser.refresh_extension(upgrade=True) == {"version": "1.0.2", "updated": True}
     assert browser.extension_version() == "1.0.2"
     assert browser._load_state()["extension_version"] == "1.0.2"
+
+
+def test_extension_falls_back_to_tags_and_release_links_when_the_api_is_refused(home, monkeypatch, tmp_path):
+    archive = _zip(tmp_path / "ext.zip", {"manifest.json": (json.dumps({"version": "1.0.28"}), 0o644)})
+    refs = (
+        b"001e# service=git-upload-pack\n0000"
+        b"0040aaaa refs/tags/v2.0.10\n0040bbbb refs/tags/v2.1.0\n0040cccc refs/tags/v2.1.0^{}\n"
+        b"0040dddd refs/tags/v2.2.0-beta.1\n0040eeee refs/tags/v2.0.9\n0000"
+    )
+    pages = {
+        browser.OPENCLI_TAGS_URL: refs,
+        browser.OPENCLI_PACKAGE_URL.format(tag="v2.1.0"): json.dumps({"version": "1.0.28"}).encode(),
+    }
+
+    def fetch(url, timeout=30.0):
+        if url == browser.OPENCLI_RELEASE_API:
+            raise OSError("HTTP Error 403: Forbidden")
+        return pages[url]
+
+    asset_url = "https://github.com/jackwener/OpenCLI/releases/download/v2.1.0/opencli-extension-v1.0.28.zip"
+    monkeypatch.setattr(browser, "_fetch", fetch)
+    monkeypatch.setattr(browser, "_download", lambda url, dest, timeout=60.0: shutil.copy({asset_url: archive}[url], dest))
+
+    assert browser.refresh_extension() == {"version": "1.0.28", "updated": True}
+    assert browser._load_state()["extension_asset"] == "opencli-extension-v1.0.28.zip"
+
+
+def test_extension_lookup_error_names_both_failures(home, monkeypatch):
+    def offline(url, timeout=30.0):
+        raise OSError(f"offline: {url}")
+
+    monkeypatch.setattr(browser, "_fetch", offline)
+    with pytest.raises(ReachError) as info:
+        browser.refresh_extension()
+    assert "fallback without the GitHub API" in str(info.value)
 
 
 def test_extension_refresh_offline_keeps_the_current_copy(home, monkeypatch):
