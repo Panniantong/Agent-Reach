@@ -25,7 +25,8 @@ from .base import Action, Channel, Param
 _API = "https://api.github.com"
 _TARGET_RE = re.compile(
     r"^(?:https?://(?:www\.)?github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?"
-    r"(?:/(?:issues|pull)/(\d+))?/?(?:[?#].*)?$"
+    r"(?:/(?:issues|pull)/(\d+))?/?(?:[?#].*)?$",
+    re.ASCII,
 )
 _README_MAX_CHARS = 50_000
 
@@ -45,6 +46,8 @@ def _parse_target(target: str):
     if not m:
         raise ReachError(BAD_INPUT, "target must be owner/repo or a github.com repo/issue/PR link")
     owner, repo, number = m.groups()
+    if set(owner) == {"."} or set(repo) == {"."}:
+        raise ReachError(BAD_INPUT, "target owner and repo cannot be dot-only path segments")
     return owner, repo, int(number) if number else None
 
 
