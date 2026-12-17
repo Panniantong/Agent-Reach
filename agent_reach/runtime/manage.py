@@ -192,7 +192,12 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
             if actions:
                 failed = {a: codes[(ch.name, a)] for a, ok in actions.items() if not ok}
                 old = data["checks"].get(ch.name, {})
-                previous = old.get("actions", {})
+                last = old.get("actions", {})
+                # A search-only check must not advance the history of skipped actions.
+                previous = {a: ok for a, ok in last.items() if a in actions}
+                history = old.get("previous")
+                if isinstance(history, dict):
+                    previous.update({a: history[a] for a in last if a not in actions and a in history})
                 evidence = dict(old.get("evidence", {}))
                 for action in actions:
                     matches = [r for r in results if r["channel"] == ch.name and r["action"] == action]
@@ -200,7 +205,7 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
                     evidence[action] = {"backend": best["backend"], "at": state.now(),
                                         "item_count": best["item_count"], "verified": best["verified"],
                                         "fingerprint": signatures[ch.name], "access": best.get("access")}
-                data["checks"][ch.name] = {"at": state.now(), "actions": {**previous, **actions},
+                data["checks"][ch.name] = {"at": state.now(), "actions": {**last, **actions},
                                            "codes": {**{a: code for a, code in old.get("codes", {}).items() if a not in actions}, **failed},
                                            "previous": previous, "scope": "search" if search_only else "all",
                                            "evidence": evidence}
