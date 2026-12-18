@@ -63,6 +63,16 @@ def test_fetch_latest_sends_stored_token(monkeypatch):
     assert seen[0].get_header("Authorization") == "Bearer stored-token"
 
 
+def test_fetch_latest_does_not_forward_token_on_redirect(monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "env-token")
+    seen = []
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen(seen))
+    update_notice.fetch_latest()
+    redirected = urllib.request.HTTPRedirectHandler().redirect_request(
+        seen[0], None, 302, "Found", {}, "https://other.example/release")
+    assert redirected.get_header("Authorization") is None
+
+
 def test_fetch_latest_without_token_stays_anonymous(monkeypatch):
     seen = []
     monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen(seen))

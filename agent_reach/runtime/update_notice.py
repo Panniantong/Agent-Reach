@@ -85,9 +85,10 @@ def fetch_latest(timeout: float = FETCH_TIMEOUT) -> dict:
     when GitHub still refuses (401/403/429), falls back to a logged-in gh CLI.
     """
     headers = {"User-Agent": "agent-reach", "Accept": "application/vnd.github+json"}
-    if token := _github_token():
-        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest", headers=headers)
+    if token := _github_token():
+        # Unredirected: never forward credentials if the release endpoint redirects elsewhere.
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             rel = json.loads(resp.read())
