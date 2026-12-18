@@ -5,6 +5,7 @@ Channel registry — every platform exposed by `agent-reach <channel> <action>`.
 
 from typing import List, Optional
 
+from .baidu import BaiduChannel
 from .base import Channel
 from .bilibili import BilibiliChannel
 from .boss import BossChannel
@@ -35,6 +36,7 @@ ALL_CHANNELS: List[Channel] = [
     V2EXChannel(),
     XueqiuChannel(),
     XiaoyuzhouChannel(),
+    BaiduChannel(),
     WebChannel(),
 ]
 
