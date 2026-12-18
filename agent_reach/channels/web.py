@@ -13,6 +13,7 @@ import urllib.request
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
+    NOT_FOUND,
     RATE_LIMITED,
     UPSTREAM_BROKEN,
     ReachError,
@@ -28,6 +29,9 @@ _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 _ANTIBOT_SCAN_BYTES = 4096
 _EXA_MCP = "https://mcp.exa.ai/mcp"
 _EXA_HEADER_RE = re.compile(r"^(Title|URL|Published|Author):\s*(.*)$")
+_JINA_TARGET_ERROR_RE = re.compile(
+    r"^Warning:\s*Target URL returned error (\d{3})\b", re.MULTILINE
+)
 _EXA_LIMIT_RE = re.compile(
     r"\b429\b|rate[ _-]?limit|too many requests|\bquota\b|"
     r"(?:usage|request|daily|monthly|free)[ _-]+limit|"
@@ -227,4 +231,12 @@ class WebChannel(Channel):
             body = self.read(url, timeout=timeout)
         except RuntimeError as exc:
             raise ReachError(UPSTREAM_BROKEN, str(exc)) from None
+        # Jina still returns HTTP 200 with a full page when the target failed,
+        # and _parse_jina never sees that Warning line (#1025).
+        match = _JINA_TARGET_ERROR_RE.search(body)
+        if match:
+            status = match.group(1)
+            if status in ("404", "410"):
+                raise ReachError(NOT_FOUND, f"HTTP {status}: target URL returned an error")
+            raise ReachError(UPSTREAM_BROKEN, f"Jina Reader: target URL returned HTTP {status}")
         return [_parse_jina(url, body)]
