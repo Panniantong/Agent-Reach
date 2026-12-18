@@ -139,6 +139,19 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 
 ---
 
+### 用 OpenCLI 的站内筛选
+
+如果统一搜索命令没有暴露某个站内筛选项，可以用 `opencli` 子命令查询已安装的 OpenCLI 支持哪些选项，再在 Agent Reach 的专用浏览器里执行：
+
+```bash
+agent-reach opencli list xiaohongshu
+agent-reach opencli xiaohongshu search --help
+agent-reach opencli --timeout 60 xiaohongshu search "冬季食养" \
+  --publish-time week --sort most-liked --limit 20
+```
+
+请先按需添加渠道、登录。这个入口只用于 Agent Reach 已支持的 OpenCLI 浏览器渠道，执行前检查上游是否明确将命令标为只读。只转发站点命令的长选项，不转发 OpenCLI 的浏览器控制或输出选项。筛选条件由站内应用，不会退回公开网页搜索；普通的 `agent-reach <渠道> <动作>` 用法不变。
+
 ## 装好之后怎么管
 
 Agent Reach 装的所有东西（各渠道的工具、登录、设置）都放在你电脑上同一个文件夹里（`~/.agent-reach/`），不散落到别处。所以升级、管理、删除都很省事，一句话就行。
