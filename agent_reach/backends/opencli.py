@@ -16,8 +16,8 @@ OPENCLI_EXTENSION_URL = (
 def _opencli_error(text: str, login_hint: str):
     """Turn OpenCLI's YAML error block (printed even with -f json) into a ReachError.
 
-    OpenCLI's own `message` and `help` are passed through unchanged. The code only
-    decides Reach's control flow (stop, pause the channel, try the next backend).
+    Preserve the upstream message and use Reach-specific guidance when the
+    suggested recovery conflicts with how Reach handles the error.
     """
     # Node warnings can precede the upstream YAML envelope on stdout. Parse the
     # envelope itself so warnings neither hide error codes nor flood the user.
@@ -43,6 +43,11 @@ def _opencli_error(text: str, login_hint: str):
     code = str(err.get("code", "")).upper()
     message = str(err.get("message", "") or text.strip() or "OpenCLI failed")[:500]
     upstream_hint = str(err.get("help") or err.get("hint") or "").strip() or None
+    if code == "SECURITY_BLOCK":
+        # A network policy block is final even if OpenCLI suggests retrying.
+        return ReachError(PLATFORM_BLOCKED, message, hint=(
+            "Stop automation and check access on the official site. Do not retry or switch backends."
+        ))
     low = message.lower()
     if any(w in low for w in ("环境异常", "环境存在异常", "browser environment", "captcha", "验证码", "安全验证", "account_risk")) or code in {"ACCOUNT_RISK", "CAPTCHA_REQUIRED"}:
         return ReachError(PLATFORM_BLOCKED, message, hint=upstream_hint)
