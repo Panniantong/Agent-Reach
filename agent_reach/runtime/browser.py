@@ -239,7 +239,15 @@ def start_lock(wait: float = _LOCK_WAIT):
 
 
 def watcher_running() -> bool:
-    fd = _open_lock(watcher_lock_path())
+    return _lock_held(watcher_lock_path())
+
+
+def stop_requested() -> bool:
+    return _lock_held(browser_root() / "stop.lock")
+
+
+def _lock_held(path: Path) -> bool:
+    fd = _open_lock(path)
     try:
         return not try_lock(fd)
     finally:
@@ -616,11 +624,19 @@ def ensure_running(context: Optional[str] = None) -> None:
 
 
 def stop(timeout: float = 10.0) -> bool:
-    """Close the dedicated browser: CDP Browser.close, then terminate. True if it is closed."""
+    """优先让持有持久化上下文的监控进程关闭浏览器。"""
     if not is_running():
         return True
     _require_owned()
     from . import cdp
+
+    if _load_state().get("running_backend") == "cloakbrowser" and watcher_running():
+        # 请求随调用进程退出自动释放，避免遗留文件误关下一次启动的浏览器。
+        with _locked(browser_root() / "stop.lock", wait=timeout):
+            if wait_for(lambda: not watcher_running(), timeout, interval=0.1):
+                return not is_running()
+            # 监控进程可能仍在写入配置，不能在这里强制打断。
+            return False
 
     save_session()
     info = cdp.call("SystemInfo.getProcessInfo") or {}
@@ -685,14 +701,21 @@ def _save_session_unlocked() -> None:
 
 def restore_session() -> None:
     from . import cdp
+    from .result import UPSTREAM_BROKEN, ReachError
+
+    def failed() -> ReachError:
+        return ReachError(UPSTREAM_BROKEN, "Saved login could not be restored; the saved session was retained")
+
     try:
         text = read_small_text_no_follow(browser_root() / "session.json", max_bytes=2 * 1024 * 1024)
         rows = json.loads(text or "{}").get("cookies", [])
-    except (OSError, ValueError, PrivatePathError):
+    except (OSError, ValueError, PrivatePathError) as exc:
+        raise failed() from exc
+    if not rows:
         return
     existing = cdp.call("Storage.getCookies")
     if existing is None:
-        return
+        raise failed()
     keys = {(c["name"], c["domain"], c.get("path", "/")) for c in existing.get("cookies", [])}
     allowed = {"name", "value", "domain", "path", "secure", "httpOnly", "sameSite", "expires"}
     missing = [{k: v for k, v in row.items() if k in allowed} for row in rows
@@ -700,9 +723,15 @@ def restore_session() -> None:
                and (row["name"], row["domain"], row.get("path", "/")) not in keys
                and isinstance(row.get("expires", -1), (int, float))
                and (row.get("expires", -1) <= 0 or row["expires"] > time.time())]
-    if missing and cdp.call("Storage.setCookies", {"cookies": missing}) is None:
-        from .result import UPSTREAM_BROKEN, ReachError
-        raise ReachError(UPSTREAM_BROKEN, "Saved login could not be restored; the saved session was retained")
+    if missing:
+        if cdp.call("Storage.setCookies", {"cookies": missing}) is None:
+            raise failed()
+        # 写入返回成功并不保证浏览器接受了每条记录；核验后再允许后台刷新快照。
+        restored = cdp.call("Storage.getCookies") or {}
+        values = {(c["name"], c["domain"], c.get("path", "/"), c.get("value"))
+                  for c in restored.get("cookies", [])}
+        if any((c["name"], c["domain"], c.get("path", "/"), c.get("value")) not in values for c in missing):
+            raise failed()
     update_state(restored_cookies=len(missing))
 
 
