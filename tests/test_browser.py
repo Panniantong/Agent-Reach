@@ -127,6 +127,40 @@ def test_cloak_setup_preserves_underlying_timeout(home, monkeypatch):
     assert calls["n"] == 1
 
 
+def test_cloak_binary_probe_uses_the_resolved_license_binary(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from agent_reach.backends import cloak
+
+    monkeypatch.setitem(sys.modules, "cloakbrowser", SimpleNamespace(binary_info=lambda: {
+        "installed": True,
+        "binary_path": "/cache/chromium-159.0.8154.58.1-pro/Chromium",
+        "version": "159.0.8154.58.1",
+        "tier": "pro",
+    }))
+    assert cloak.binary_details() == {
+        "executable": "/cache/chromium-159.0.8154.58.1-pro/Chromium",
+        "version": "159.0.8154.58.1",
+    }
+
+
+def test_cloak_binary_probe_reports_a_missing_binary(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from agent_reach.backends import cloak
+
+    monkeypatch.setitem(sys.modules, "cloakbrowser", SimpleNamespace(binary_info=lambda: {
+        "installed": False,
+        "binary_path": "/cache/chromium-145.0.7632.109.2/Chromium",
+        "version": "145.0.7632.109.2",
+        "tier": "free",
+    }))
+    with pytest.raises(SystemExit, match="CloakBrowser binary is missing"):
+        cloak.binary_details()
+
+
 def test_clear_site_expires_only_that_sites_cookies(home, monkeypatch):
     jar = [
         {"name": "a", "value": "1", "domain": ".reddit.com", "path": "/"},
