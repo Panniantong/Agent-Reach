@@ -16,7 +16,7 @@ import pytest
 
 from agent_reach.channels.web import _UA, WebChannel
 from agent_reach.runtime.dispatch import run_action
-from agent_reach.runtime.result import BAD_INPUT, RATE_LIMITED, UPSTREAM_BROKEN
+from agent_reach.runtime.result import BAD_INPUT, NOT_FOUND, RATE_LIMITED, UPSTREAM_BROKEN
 
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
@@ -182,6 +182,33 @@ def test_read_decodes_utf8_body():
     with patch("urllib.request.urlopen", return_value=_resp("café ☕\n".encode("utf-8"))):
         out = channel.read("https://example.com")
     assert out == "café ☕\n"
+
+
+@pytest.mark.parametrize("status", ["404", "410"])
+def test_jina_read_reports_missing_target_as_not_found(status):
+    body = (
+        "Title: Welcome to Python.org\n\n"
+        "URL Source: https://example.com/gone\n\n"
+        f"Warning: Target URL returned error {status}: Not Found\n\n"
+        "Markdown Content:\n\n# 404\n"
+    )
+    channel = WebChannel()
+    with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))):
+        with pytest.raises(Exception) as exc:
+            channel._jina_read(target="https://example.com/gone", timeout=5)
+    assert getattr(exc.value, "code", None) == NOT_FOUND
+
+
+def test_jina_read_keeps_ok_body_without_target_error():
+    body = (
+        "Title: Example\n\n"
+        "URL Source: https://example.com/\n\n"
+        "Markdown Content:\n\n# Example\n"
+    )
+    channel = WebChannel()
+    with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))):
+        items = channel._jina_read(target="https://example.com/", timeout=5)
+    assert items[0]["title"] == "Example"
 
 
 @pytest.mark.parametrize(
