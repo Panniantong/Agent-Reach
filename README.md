@@ -106,10 +106,16 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 | boss | 可选 | 搜职位和 JD | 登录 |
 | xiaoyuzhou | 可选 | 播客转文字 | Groq Key |
 | linkedin | 可选 | 搜职位、读职位详情 | 公开职位不用登录；站内搜索要登录 |
+| tensorust | 可选 | LinkedIn 公开职位样本、Instagram 公开帖子样本 | 无需账号，关键词和地点或公开用户名会发给 Tensorust |
 | reddit | 可选 | 搜帖子、读正文、看评论、看版块 | 登录 |
 | twitter | 实验 | 搜推文、用户资料、用户推文、读推文串 | 登录 |
 | facebook | 实验 | 搜索、主页资料 | 登录 |
 | instagram | 实验 | 搜用户、主页资料、用户帖子 | 登录 |
+
+使用公开样本可运行 `agent-reach tensorust jobs "software engineer" "United States"` 或
+`agent-reach tensorust posts instagram`。每次最多返回 10 条职位或 12 条帖子。定时查询建议间隔至少 15 分钟，
+按 `raw.id` 去重，并查看 `raw.observed_at` 和 `raw.sample_status` 判断缓存时间和覆盖范围。
+样本达到上限时会提供可选付费报告链接，命令不会打开链接或发起付款。
 
 - **默认**：装好就能用；不想要也可以去掉，以后更新不会再加回来。
 - **可选**：说一句"帮我加上 XX"就开启，需要的软件会自动装好。
