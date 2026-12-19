@@ -45,6 +45,10 @@ def _parse_target(target: str):
     if not m:
         raise ReachError(BAD_INPUT, "target must be owner/repo or a github.com repo/issue/PR link")
     owner, repo, number = m.groups()
+    # Dot-only segments are never valid names. Without this check,
+    # "../zen" builds "/repos/../zen", which the API normalises to "/zen".
+    if owner.strip(".") == "" or repo.strip(".") == "":
+        raise ReachError(BAD_INPUT, "target owner and repo cannot consist only of dots")
     return owner, repo, int(number) if number else None
 
 

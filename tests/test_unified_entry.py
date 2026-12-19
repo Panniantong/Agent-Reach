@@ -8,7 +8,7 @@ import urllib.error
 import pytest
 
 from agent_reach.channels.base import Action, Channel, Param
-from agent_reach.channels.github import _parse_target
+from agent_reach.channels.github import GitHubChannel, _parse_target
 from agent_reach.channels.v2ex import _parse_topic_id
 from agent_reach.channels.web import _parse_exa_text
 from agent_reach.channels.youtube import vtt_to_text
@@ -307,7 +307,9 @@ def test_vtt_to_text_accepts_standard_timing_separators_and_long_hours(timing):
     "target, expected",
     [
         ("yt-dlp/yt-dlp", ("yt-dlp", "yt-dlp", None)),
+        ("foo.bar/baz.qux", ("foo.bar", "baz.qux", None)),
         ("https://github.com/cli/cli.git", ("cli", "cli", None)),
+        ("https://github.com/foo.bar/baz.qux.git", ("foo.bar", "baz.qux", None)),
         ("https://github.com/cli/cli/issues/42", ("cli", "cli", 42)),
         ("https://github.com/cli/cli/pull/7?x=1", ("cli", "cli", 7)),
     ],
@@ -316,11 +318,42 @@ def test_github_target_forms(target, expected):
     assert _parse_target(target) == expected
 
 
-@pytest.mark.parametrize("bad", ["not a target", "https://gitlab.com/a/b/c/d", "a/b/c"])
+@pytest.mark.parametrize("bad", [
+    "not a target",
+    "https://gitlab.com/a/b/c/d",
+    "a/b/c",
+    "../zen",
+    "../user",
+    "../rate_limit",
+    "./zen",
+    ".../zen",
+    "octocat/..",
+    "octocat/.",
+    "octocat/...",
+    "../..",
+    "https://github.com/../zen",
+    "https://github.com/octocat/..",
+    "https://github.com/../cli/issues/1",
+    "%2e%2e/zen",
+    "octocat/%2e%2e",
+])
 def test_github_rejects_other_targets(bad):
     with pytest.raises(ReachError) as info:
         _parse_target(bad)
     assert info.value.code == "BAD_INPUT"
+
+
+def test_github_read_rejects_dot_only_target_before_fetching():
+    calls = []
+
+    def fake_get(path, timeout, accept="x"):
+        calls.append(path)
+        raise AssertionError("getter must not run")
+
+    with pytest.raises(ReachError) as info:
+        GitHubChannel._read(fake_get, "../user", 5.0)
+    assert info.value.code == "BAD_INPUT"
+    assert calls == []
 
 
 def test_v2ex_topic_id_forms():
