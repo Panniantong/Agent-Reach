@@ -112,9 +112,10 @@ def _load_state() -> dict:
     except (OSError, PrivatePathError):
         return {}
     try:
-        return json.loads(text) if text else {}
+        data = json.loads(text) if text else {}
     except ValueError:
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _save_state(state: dict) -> None:
