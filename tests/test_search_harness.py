@@ -126,6 +126,28 @@ def test_profile_lock_is_released_and_other_profiles_independent():
 
 
 
+@pytest.mark.parametrize(
+    "code,status",
+    [
+        ("RATE_LIMITED", "cooldown"),
+        ("NEED_LOGIN", "needs_login"),
+        ("PLATFORM_BLOCKED", "needs_user_action"),
+    ],
+)
+def test_doctor_reports_the_error_that_stopped_backend_checks(monkeypatch, code, status):
+    ch = SearchChannel()
+    ch.first = Mock(side_effect=ReachError("NEED_SETUP", "missing tool"))
+    ch.second = Mock(side_effect=ReachError(code, "stopped"))
+    monkeypatch.setattr(manage, "_channels", lambda: [ch])
+
+    result = manage.run_checks()
+
+    assert [r["error"]["code"] for r in result["results"]] == ["NEED_SETUP", code]
+    saved = state.load()
+    assert saved["checks"]["fixture"]["codes"]["search"] == code
+    assert manage.channel_status(ch, saved)["status"] == status
+
+
 def test_search_checks_stop_after_platform_block(monkeypatch):
     ch = SearchChannel()
 
