@@ -539,7 +539,7 @@ def place_skill() -> dict:
     unlinked = {os.path.realpath(p) for p in data["skill"]["unlinked"]}
     targets: Dict[Path, str] = {}
     for name, (config, skills) in linked_agents().items():
-        if config.is_dir() and os.path.realpath(skills) not in unlinked:
+        if config.is_dir():
             targets[skills] = name
     for rec in data["skill"]["links"]:
         parent = Path(rec["path"]).parent
@@ -547,6 +547,8 @@ def place_skill() -> dict:
             targets.setdefault(parent, rec.get("agent", "custom"))
     links, not_linked = [], []
     for skills, agent in targets.items():
+        if os.path.realpath(skills) in unlinked:
+            continue
         target = skills / SKILL_NAME
         kind, reason = _link_into(skills, text)
         if kind:
@@ -614,7 +616,8 @@ def unlink_skill(skills_dir: str) -> dict:
     For users who register the skill per project instead of for the whole AI.
     """
     target_dir = _skills_dir_arg(skills_dir, "unlink")
-    if os.path.realpath(target_dir) == os.path.realpath(skill_dir().parent):
+    real = os.path.realpath(target_dir)
+    if real == os.path.realpath(skill_dir().parent):
         raise ReachError(BAD_INPUT, "that is the real copy, not a link",
                          hint="Use `agent-reach uninstall` to remove the instructions everywhere.")
     target = target_dir / SKILL_NAME
@@ -623,9 +626,12 @@ def unlink_skill(skills_dir: str) -> dict:
     elif target.exists() or target.is_symlink():
         raise ReachError(BAD_INPUT, f"{target}: not an Agent Reach link or copy; left it untouched")
     data = state.load()
-    data["skill"]["links"] = [r for r in data["skill"]["links"] if r["path"] != str(target)]
+    # Compare folders, since every shortcut resolves to the same skill.
+    data["skill"]["links"] = [
+        r for r in data["skill"]["links"] if os.path.realpath(Path(r["path"]).parent) != real
+    ]
     _forget_unlinked(data, target_dir)
-    data["skill"]["unlinked"].append(str(target_dir))
+    data["skill"]["unlinked"].append(real)
     state.save(data)
     return skill_status()
 

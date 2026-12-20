@@ -845,6 +845,59 @@ def test_retired_mcp_cleanup_preserves_changed_private_path(env, monkeypatch):
     assert path.read_text() == "unchanged"
 
 
+@pytest.mark.parametrize("refresh", [["setup"], ["update", "--sync-only"]], ids=["setup", "sync"])
+def test_skill_unlink_through_equivalent_path_survives_refresh(env, refresh):
+    from agent_reach.runtime import cli
+
+    skills = home_dir() / ".claude" / "skills"
+    skills.parent.mkdir()
+    other = home_dir() / "other" / "skills"
+    assert cli.main(["setup"]) == 0
+    assert cli.main(["skill", "link", str(other)]) == 0
+    target = skills / "agent-reach"
+    assert (target / "SKILL.md").is_file()
+
+    assert cli.main(["skill", "unlink", str(skills / ".." / "skills")]) == 0
+    assert not target.exists() and not target.is_symlink()
+    assert cli.main(refresh) == 0
+    assert not target.exists() and not target.is_symlink()
+    status = manage.skill_status()
+    assert status["links"] + status["copies"] == [str(other / "agent-reach")]
+
+    assert cli.main(["skill", "link", str(skills)]) == 0
+    assert cli.main(refresh) == 0
+    assert (target / "SKILL.md").is_file()
+
+
+def test_skill_unlink_forgets_the_recorded_path_before_relink(env):
+    skills = home_dir() / "other" / "skills"
+    alias = skills / ".." / "skills"
+    manage.link_skill(str(skills))
+    manage.unlink_skill(str(alias))
+    status = manage.link_skill(str(alias))
+    assert len(status["links"] + status["copies"]) == 1
+
+
+def test_skill_unlink_survives_a_removed_directory_alias_and_stale_link(env):
+    skills = home_dir() / ".claude" / "skills"
+    skills.mkdir(parents=True)
+    alias = home_dir() / "alias"
+    try:
+        alias.symlink_to(skills, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlinks unavailable")
+    manage.place_skill()
+    links = state.load()["skill"]["links"]
+    manage.unlink_skill(str(alias))
+    alias.unlink()
+
+    # Older versions left a link record under the original spelling.
+    state.mutate(lambda data: data["skill"].update(links=links))
+    manage.place_skill()
+    target = skills / "agent-reach"
+    assert not target.exists() and not target.is_symlink()
+
+
 def test_skill_unlink_survives_update_until_linked_again(env):
     home = home_dir()
     (home / ".claude").mkdir()
