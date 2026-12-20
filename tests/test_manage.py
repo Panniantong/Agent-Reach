@@ -878,12 +878,15 @@ def test_skill_unlink_forgets_the_recorded_path_before_relink(env):
     assert len(status["links"] + status["copies"]) == 1
 
 
-def test_skill_unlink_survives_a_removed_directory_alias_and_stale_link(env):
+@pytest.mark.parametrize("alias_is_detected", [False, True])
+def test_skill_unlink_survives_a_removed_directory_alias_and_stale_link(env, alias_is_detected):
     skills = home_dir() / ".claude" / "skills"
-    skills.mkdir(parents=True)
-    alias = home_dir() / "alias"
+    skills.parent.mkdir()
+    other = home_dir() / "other"
+    alias, folder = (skills, other) if alias_is_detected else (other, skills)
+    folder.mkdir()
     try:
-        alias.symlink_to(skills, target_is_directory=True)
+        alias.symlink_to(folder, target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("directory symlinks unavailable")
     manage.place_skill()
@@ -896,6 +899,23 @@ def test_skill_unlink_survives_a_removed_directory_alias_and_stale_link(env):
     manage.place_skill()
     target = skills / "agent-reach"
     assert not target.exists() and not target.is_symlink()
+
+
+def test_skill_unlink_follows_filesystem_case_rules(env):
+    skills = home_dir() / ".claude" / "skills"
+    skills.mkdir(parents=True)
+    alias = skills.with_name("Skills")
+    same_folder = alias.exists()
+    manage.place_skill()
+    if not same_folder:
+        manage.link_skill(str(alias))
+    manage.unlink_skill(str(alias))
+    manage.place_skill()
+    assert not (alias / "agent-reach").exists()
+    if not same_folder:
+        assert (skills / "agent-reach" / "SKILL.md").is_file()
+    manage.link_skill(str(skills))
+    assert "claude-code" in manage.place_skill()["agents"]
 
 
 def test_skill_unlink_survives_update_until_linked_again(env):
