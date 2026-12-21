@@ -2,11 +2,12 @@
 <h1 align="center">👁️ Agent Reach</h1>
 
 <p align="center">
-  <strong>Let your AI agent reach the parts of the internet it can't reach on its own</strong>
+  <strong>Give your AI real access to Reddit threads, YouTube transcripts, and XiaoHongShu (RedNote) — beyond web search</strong>
 </p>
 
 <p align="center">
-  Let your agent search and read X, Reddit, YouTube, XiaoHongShu…
+  Free &amp; open source for Claude Code, Codex, Cursor, OpenClaw, and other local agents<br>
+  Using ChatGPT or Claude on web/mobile? Try <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a> with zero local setup
 </p>
 
 <p align="center">
@@ -21,15 +22,11 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick Start</a> · <a href="https://agent-reach.ai">Cloud</a> · <a href="../README.md">中文</a>
+  <a href="#free-local-install">Free Local Install</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Cloud</a> · <a href="../README.md">中文</a>
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
-</p>
-
-<p align="center">
-  💬 Questions, a platform you want added, or curious how others use it? Come chat on <a href="https://discord.gg/FN6hpGrYKg">Discord</a>.
+  💬 Questions, a platform you want added, or curious how others use it? Join our <a href="https://discord.gg/FN6hpGrYKg">Discord community</a>.
 </p>
 
 ---
@@ -66,47 +63,78 @@
 
 ## Why Agent Reach?
 
-**Agent Reach connects your agent to the internet for real, giving it the platforms and abilities it can't reach on its own.**
+Most AI assistants already include web search, yet they still hit a wall on:
 
-CLI agents such as Claude Code, Codex, Hermes Agent and OpenClaw come with web search and page fetching, but they mostly can't reach:
+- **Community threads & login-gated pages**: full Reddit discussions and comments, X posts and profiles, job descriptions, and other pages behind a login wall.
+- **What's inside video & audio**: YouTube and Bilibili transcripts, plus speech-to-text for YouTube videos and podcasts.
+- **Clean structured context**: GitHub repos, issues and PR discussions, forum threads with replies, and live market quotes — already cleaned up.
+- **Chinese platforms (cross-language bonus)**: XiaoHongShu (RedNote), Bilibili, V2EX, and Xueqiu, where general web search barely scratches the surface.
 
-- **Features that need a login**: searching XiaoHongShu notes, checking an X account's latest posts, reading job details, and more.
-- **What's inside video**: YouTube and Bilibili subtitles, plus speech-to-text for YouTube videos and Xiaoyuzhou podcasts.
-- **Chinese platforms**: Bilibili, XiaoHongShu, V2EX and Xueqiu, which general search covers poorly.
-- **Clean structured data**: Xueqiu quotes, V2EX topics and replies, GitHub repos and issues, already cleaned up.
+Once connected, you don't need to remember any commands — just ask your AI in plain English:
 
-Agent Reach installs and tests the tools behind these platforms for you, so your agent can use them with one command:
-
-```bash
-agent-reach channels                          # which channels exist and what each can do
-agent-reach youtube search "LLM agents"       # agent-reach <channel> <action> [args]
-agent-reach read https://www.v2ex.com/t/123   # picks the channel from the link
-```
-
-### ✅ Before you start, you might want to know
-
-- **Which agents?** Every agent.
-- **Does it touch my browser and accounts?** Login channels use Agent Reach's own browser, in the background without windows. The first time a site is used, that site's login is copied over from your Chrome; your browser is not changed and passwords are never read. The copied login is usually your main account, so switching to a secondary one is recommended, see Security below. Details: [session setup](../agent_reach/skill/references/sessions.md).
+- "Search Reddit for honest reviews of Notion vs. Obsidian, including the top comments, and summarize the pros and cons."
+- "Pull the transcript from this YouTube video and give me the key takeaways."
+- "Check XiaoHongShu (RedNote) and Bilibili to see how Chinese users are reviewing this product right now."
 
 ---
 
-## Supported Platforms
+## Two Ways to Use It
 
-This table reflects the current release.
+| | Open Source (this repo) | Official Hosted [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=two_ways) |
+|---|---|---|
+| **Best for** | Local agents; you don't mind signing in with your own accounts | Zero local setup, no secondary accounts, or web/mobile/cloud agents |
+| **Where it runs** | On your own computer | Hosted and operated by the Agent Reach team |
+| **Platforms** | 14 channels (see table below) | Covers mainstream platforms plus TikTok, Douyin, WeChat Official Accounts & Channels, and 60+ sources ([full list](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
+| **Accounts & privacy** | Read-only; logins stay on your machine, never uploaded, password managers never touched | **Never touches any of your platform accounts** |
+| **Pricing** | Free forever (MIT open source) | Pay-as-you-go, no subscription; credits never expire, charged only on successful calls — empty results, errors, and 24-hour cache hits are free ([billing & pricing](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
+
+### 1. Free Open Source (recommended for local agents)
+
+Send this message to your agent (works for both first-time install and upgrades):
+
+```
+Install Agent Reach: https://raw.githubusercontent.com/Panniantong/Agent-Reach/main/docs/install.md
+```
+
+See [Free Local Install](#free-local-install) below for what to expect.
+
+### 2. Official Hosted Cloud (zero setup / works on web & mobile)
+
+For agents that support remote MCP, send this message — it configures the connection, opens the authorization page for you to approve, and runs a free connection check only (no paid queries):
+
+```
+Set up Agent Reach Cloud using https://agent-reach.ai/llms.txt?utm_source=github. Open the authorization page for me to approve, then verify the connection with a free account check only.
+```
+
+> Using **ChatGPT** or **Claude** on web/mobile where the AI can't edit settings automatically? Add the remote MCP URL `https://agent-reach.ai/mcp/` manually in your app's Connectors / Apps settings and approve via OAuth — see the [Web Agents OAuth guide](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web) (HTTP API keys are also supported).
+
+<details>
+<summary>Which personal agents are supported? (Click for the full verified list)</summary>
+
+- **Local / open-source personal & coding agents (work with both open source and Cloud)**: **Claude Code**, **Codex**, **Cursor**, **OpenClaw**, **WorkBuddy**, and any agent that supports MCP or running local commands.
+- **Cloud & desktop personal agents (connect to Agent Reach Cloud via remote MCP / custom connectors)**: **Grok Bot**, **Meta Muse** (and Muse Code), **Claude** (Claude Cowork / Desktop / Web), **ChatGPT**, **Manus**, **Perplexity Computer**, and more.
+
+</details>
+
+---
+
+## Open-Source Supported Platforms
+
+This table reflects the current open-source release.
 
 | Channel | Level | What it does | Needs |
 |---|---|---|---|
 | github | default | search repos, read a repo/README, read issues and PRs with comments | nothing |
 | youtube | default | video info, search, subtitles, speech-to-text | nothing; speech-to-text needs a Groq or OpenAI key |
 | web | default | web search, page reading (fallback) | nothing |
-| v2ex | default | hot topics, nodes, topics with replies, users | nothing |
-| bilibili | default | search, video info, trending, subtitles | nothing; subtitles need a login (QR scan) |
+| v2ex | default | V2EX (Chinese tech forum) — hot topics, nodes, topics with replies, users | nothing |
+| bilibili | default | Bilibili (Chinese video platform) — search, video info, trending, subtitles | nothing; subtitles need a login (QR scan) |
 | reddit | optional | search posts, read text/comments, browse a subreddit | login |
 | linkedin | optional | search jobs, read job details | public jobs need nothing; in-site search needs a login |
-| xiaohongshu | optional | search notes, read text, view comments | login |
-| xueqiu | optional | real-time quotes, stock search, hot posts, hot stocks | quotes need nothing; hot posts and stocks need a login |
-| boss | optional | job and JD search | login |
-| xiaoyuzhou | optional | podcast transcription | Groq key |
+| xiaohongshu | optional | XiaoHongShu (RedNote) — search notes, read text, view comments | login |
+| xueqiu | optional | Xueqiu (Chinese stock community) — real-time quotes, stock search, hot posts, hot stocks | quotes need nothing; hot posts and stocks need a login |
+| boss | optional | BOSS Zhipin (Chinese job board) — job and JD search | login |
+| xiaoyuzhou | optional | Xiaoyuzhou (Chinese podcast app) — podcast transcription | Groq key |
 | twitter | experimental | search tweets, profiles, user tweets, threads | login |
 | facebook | experimental | search, profiles | login |
 | instagram | experimental | user search, profiles, user posts | login |
@@ -115,19 +143,11 @@ This table reflects the current release.
 - **optional**: say "add XX" to turn it on; whatever it needs is installed for you.
 - **experimental**: works, but the platform fights automation harder and it can break at any time.
 
-### ☁️ Agent Reach Cloud (Official Hosted)
-
-The open-source version is free and runs locally on your machine. If you'd rather not manage local setup, logins, and secondary accounts, or you use a web, mobile, or cloud-sandbox agent, you can use the officially hosted **[Agent Reach Cloud](https://agent-reach.ai)** instead:
-
-- **More ready-to-use platforms**: alongside X, Reddit, YouTube, Bilibili, and XiaoHongShu, it adds hosted access to TikTok, Douyin, WeChat (Official Accounts and Channels), and more (see the [usage guide](https://agent-reach.ai/guide) for full coverage).
-- **Three ways to connect**: remote **MCP** (Cursor, Claude Code, Codex, etc.), **OAuth** (web or cloud agents), and **HTTP API** (API keys), all sharing one account, balance, and call history.
-- **Pay-as-you-go, no subscription**: top up as needed and credits never expire; you only pay for successful calls, while empty results and errors cost nothing.
-
-Visit **[agent-reach.ai](https://agent-reach.ai)** or read the [usage guide](https://agent-reach.ai/guide), or send the setup guide `https://agent-reach.ai/llms.txt` to your agent to configure it automatically.
+> Need TikTok, Douyin, WeChat Official Accounts/Channels, or zero local setup? [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=platforms) adds 60+ hosted data sources → [see the full platform list](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools).
 
 ---
 
-## Quick Start
+## Free Local Install
 
 Send this to your agent:
 
@@ -135,13 +155,13 @@ Send this to your agent:
 Install Agent Reach: https://raw.githubusercontent.com/Panniantong/Agent-Reach/main/docs/install.md
 ```
 
-Whether you're installing or upgrading, this one command is all you need.
+Whether you're installing or upgrading, this one message is all you need.
 
 The agent does the rest. Along the way you may be asked to:
 
 - **Let it run commands**: if the agent says it can't run commands, turn on command execution in its settings.
 - **Allow installing uv**: uv is a small tool that installs command-line programs; no admin password needed. The agent installs it first if it's missing and tells you.
-- **Pick optional channels**: afterwards the agent tells you what works now (web, YouTube, GitHub, V2EX, Bilibili) and what else you can add. Pick now, or later just say "add Xiaohongshu"; one command sets it up.
+- **Pick optional channels**: afterwards the agent tells you what works now (web, YouTube, GitHub, V2EX, Bilibili) and what else you can add. Pick now, or later just say "add XiaoHongShu (RedNote)" and your agent sets it up for you.
 
 About logins: some platforms reuse the logins already on your computer. Want a specific account instead, such as a secondary one? Just tell your agent. The agent never logs in for you and never asks for your password.
 
@@ -158,43 +178,33 @@ Just tell your agent in plain words:
 | You say | What it does |
 |---|---|
 | "How is Agent Reach doing?" | tells you which channels work right now, and which worked before but broke since |
-| "Add Xiaohongshu" / "Remove Xiaohongshu" | turns it on and installs what it needs / turns it off and clears its login and private tools |
-| "My Xiaohongshu login expired" / "Switch accounts" / "Log out" | opens a login window where you sign in yourself / clears that site's login |
+| "Add XiaoHongShu (RedNote)" / "Remove XiaoHongShu (RedNote)" | turns it on and installs what it needs / turns it off and clears its login and private tools |
+| "My XiaoHongShu (RedNote) login expired" / "Switch accounts" / "Log out" | opens a login window where you sign in yourself / clears that site's login |
 | "Upgrade Agent Reach" | updates the program and every channel's tools in one go, and tells you anything left to do |
 | "Uninstall Agent Reach" | lists what would be removed first, and removes it once you confirm |
 | "Let my other AI use it too" | gives that AI its own copy of the instructions |
 
 When something goes wrong, your agent tells you which platform, why, and what to do next. Common problems: [troubleshooting.md](troubleshooting.md).
 
----
+<details>
+<summary>Manual CLI commands (optional, for developers)</summary>
 
-## Design Philosophy
-
-### 🔌 Every platform = an ordered list of tools (primary + fallbacks)
-
-Each action on each platform has an ordered list of tools to try. Reading a Bilibili video tries bili-cli first and falls back to Bilibili's public API; reading a web page tries Jina Reader, then Exa.
-
-```mermaid
-flowchart LR
-    A[Agent] -->|agent-reach channel action| B[Agent Reach]
-    B --> C{try in order}
-    C -->|preferred| D[upstream tool 1]
-    C -->|fallback on failure| E[upstream tool 2]
-    D --> F[result]
-    E --> F
-    F --> A
+```bash
+agent-reach channels                          # which channels exist and what each can do
+agent-reach youtube search "LLM agents"       # agent-reach <channel> <action> [args]
+agent-reach read https://www.v2ex.com/t/123   # picks the channel from the link
 ```
 
-Platforms change and tools break all the time. Switching tools only means updating that list; the way your agent uses Agent Reach stays the same.
+</details>
 
 ---
 
 ## Security
 
 - **Read-only**: it searches and reads; it never posts, comments, likes or sends messages.
-- **It never logs in for you or asks for your password.** Some platforms reuse a login already on your computer (that one site only, your browser unchanged); a login window opens only when you really need to sign in again, and you do it yourself.
-- **The dedicated browser is open to this computer only**; other machines can't connect to it.
+- **Logins stay on your machine — never uploaded, password managers never touched.** Login channels run in Agent Reach's own background browser (no pop-up windows, accessible only on this computer). The first time a site is used, that single site's login is copied over from Chrome while leaving your browser unchanged; when fresh sign-in is needed, a dedicated window opens for you to sign in yourself. The agent never logs in for you or asks for your password. Details: [session setup](../agent_reach/skill/references/sessions.md).
 - **Use a secondary account.** The reused login is usually your main account, and platforms may restrict accounts used for automation. To switch, just tell your agent.
+- **Prefer not to use your own accounts at all?** Use [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=security) — operated by the Agent Reach team, it never touches any of your platform accounts.
 - **Never paste keys into a chat**: run `agent-reach configure groq-key` in your own terminal to enter one.
 
 ### 🗑️ Uninstall
@@ -209,7 +219,7 @@ I use this project every day myself, so I'll keep maintaining it.
 
 - When people ask for a new platform, I'll keep adding them
 - I try to keep every channel **working, easy to use and free**
-- When a platform changes its anti-bot rules or API, I'll find a way around it
+- When a platform changes, I'll update the channel quickly
 
 Star it so you can find it next time you need it. ⭐
 

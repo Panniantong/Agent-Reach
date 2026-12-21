@@ -2,11 +2,12 @@
 <h1 align="center">👁️ Agent Reach</h1>
 
 <p align="center">
-  <strong>让 AI Agent 够得着它自己上不去的互联网</strong>
+  <strong>让你的 AI 读懂小红书、B站、YouTube、Reddit —— 不只是搜个标题</strong>
 </p>
 
 <p align="center">
-  让你的 Agent 直接搜索和阅读 X、Reddit、YouTube、小红书……
+  免费开源，本地一键装进 Claude Code、Codex、Cursor、OpenClaw、WorkBuddy 等常用 Agent<br>
+  用 ChatGPT、Claude App 等网页/手机端？也可以直接用 <a href="https://agent-reach.ai/?lang=zh&amp;utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">云端版</a>（免安装）
 </p>
 
 <p align="center">
@@ -21,15 +22,11 @@
 </p>
 
 <p align="center">
-  <a href="#快速上手">快速开始</a> · <a href="https://agent-reach.ai">云端版</a> · <a href="docs/README_en.md">English</a>
+  <a href="#免费本地安装">免费本地安装</a> · <a href="https://agent-reach.ai/?lang=zh&amp;utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">云端版</a> · <a href="docs/README_en.md">English</a>
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-加入社区-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="加入 Agent Reach Discord 社区"></a>
-</p>
-
-<p align="center">
-  💬 有问题、想要新平台、或者想看看别人怎么用？来 <a href="https://discord.gg/FN6hpGrYKg">Discord</a> 聊聊。
+  💬 有问题、想要新平台、或者想看看别人怎么用？来 <a href="https://discord.gg/FN6hpGrYKg">Discord 社区</a> 聊聊。
 </p>
 
 ---
@@ -66,33 +63,64 @@
 
 ## 为什么需要 Agent Reach？
 
-**Agent Reach 让你的 Agent 真正连上互联网，用上它自己够不着的平台和能力。**
+现在的 AI 大多自带网页搜索，但遇到下面这些还是经常抓瞎：
 
-Claude Code、Codex、Hermes Agent、OpenClaw 这类 CLI Agent 自带搜索和网页读取，但下面这些它们基本够不着：
+- **要登录才看得全的内容**：小红书笔记与评论、职场招聘 JD、社交平台动态。
+- **视频和播客里的干货**：B站和 YouTube 字幕，以及 YouTube 视频、小宇宙播客语音转文字。
+- **中文社区和垂直站点**：小红书、B站、V2EX、雪球，通用搜索通常只能搜到几行碎片。
+- **干净的结构化信息**：雪球行情、V2EX 帖子与完整回复、GitHub 仓库和 Issue 讨论。
 
-- **要登录才能用的功能**：在小红书搜笔记、在 X 查账号动态、读职位详情等。
-- **视频里的内容**：B站和 YouTube 的字幕，以及 YouTube 视频、小宇宙播客的语音转文字。
-- **中文平台**：B站、小红书、V2EX、雪球，通用搜索覆盖很差。
-- **干净的结构化数据**：雪球行情、V2EX 帖子和回复、GitHub 仓库和 issue，拿到的是整理好的内容。
+接上 Agent Reach 之后，你不用记任何命令，直接用大白话问 AI：
 
-Agent Reach 把这些平台背后的工具替你装好、测好，Agent 一条命令就能用：
-
-```bash
-agent-reach channels                          # 有哪些渠道、每个渠道能做什么
-agent-reach bilibili search "大模型"           # agent-reach <渠道> <动作> [参数]
-agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
-```
-
-### ✅ 在你用之前，你可能想知道
-
-- **适用于哪些 Agent？** 一切 Agent 都能用。
-- **会碰我的浏览器和账号吗？** 要登录的平台用 Agent Reach 自己的专用浏览器，在后台运行、不弹窗。第一次用某个网站时，会把你 Chrome 里这个网站的登录复制一份过去，原浏览器不变，不读密码库。复制过来的通常是主账号，建议换成小号，做法见下面的"安全性"。详见[会话配置](agent_reach/skill/references/sessions.md)。
+- 「帮我搜一下小红书上大家对 XX 产品的真实避坑评价，顺便看看高赞评论怎么说。」
+- 「把这个 B站 / YouTube 视频的字幕拉出来，按要点总结给我。」
+- 「去 Reddit 和 V2EX 看看大家最近怎么评价 XX 工具，整理成优缺点对比。」
 
 ---
 
-## 支持的平台
+## 两种用法，任选其一
 
-下表是当前版本的情况。
+| | 免费开源版（本仓库） | 官方云端版 [Agent Reach Cloud](https://agent-reach.ai/?lang=zh&utm_source=github&utm_medium=readme&utm_content=two_ways) |
+|---|---|---|
+| **适合谁** | 用本机 Agent、不介意自己登录平台账号 | 想免安装、免维护小号，或用网页/手机/云端 Agent |
+| **怎么跑** | 装在你自己电脑上 | 由 Agent Reach 作者团队托管运行 |
+| **平台覆盖** | 14 个渠道（见下表） | 包含主流平台，另支持抖音、TikTok、微信公众号/视频号等 60+ 数据源（[完整清单](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)） |
+| **账号与隐私** | 只读不发帖；登录态只留本机，不上传、不读密码库 | **完全不碰你的任何平台账号** |
+| **费用** | 完全免费（MIT 开源） | 按量计费、无订阅，按需充值且余额长期有效；只在调用成功时扣费，空结果、报错及 24 小时缓存复用均免费（[计费说明](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)） |
+
+### 1. 用免费开源版（推荐本机 Agent）
+
+把这句话直接发给你的 Agent（安装和升级都是这一句话）：
+
+```
+帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/Agent-Reach/main/docs/install.md
+```
+
+详细步骤见下方 [免费本地安装](#免费本地安装)。
+
+### 2. 用官方云端版（免安装 / 网页与手机端可用）
+
+支持远程 MCP 的 Agent，直接把这句话发给它——它会为你准备好配置并打开授权页面，由你确认授权后先做一次免费的连接检查（不会自动发起收费查询）：
+
+```
+帮我接入 Agent Reach Cloud，按照 https://agent-reach.ai/llms.txt?utm_source=github 完成配置，打开授权页面由我确认授权，然后只做一次免费的账户连接检查。
+```
+
+> 用的是 **ChatGPT / Claude 网页或 App** 等不支持自动改配置的客户端？在平台的「连接器 / Apps」设置里手动添加远程 MCP 地址 `https://agent-reach.ai/mcp/` 并完成 OAuth 授权即可，详见[网页版 Agent 接入指南](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web)（也支持 HTTP API Key）。
+
+<details>
+<summary>支持哪些 Personal Agent？（点击展开完整已核实名单）</summary>
+
+- **本机 / 开源个人 Agent 与编程 Agent（开源版和云端版都支持）**：**Claude Code**、**Codex**、**Cursor**、**OpenClaw**、**WorkBuddy**，以及任何支持 MCP 或执行本地命令的 Agent。
+- **云端 / 桌面个人 Agent（通过远程 MCP / 自定义连接器接入云端版）**：**Grok Bot**、**Meta Muse**（含 Muse Code）、**Claude**（Claude Cowork / Desktop / Web）、**ChatGPT**、**Manus**、**Perplexity Computer** 等。
+
+</details>
+
+---
+
+## 开源版支持的平台
+
+下表是当前开源版本的情况。
 
 | 渠道 | 等级 | 能做什么 | 需要什么 |
 |---|---|---|---|
@@ -115,19 +143,11 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 - **可选**：说一句"帮我加上 XX"就开启，需要的软件会自动装好。
 - **实验**：能用，但平台反爬更严，可能随时失效。
 
-### ☁️ 官方云端版：Agent Reach Cloud
-
-开源版免费，全部跑在你自己电脑上。如果不想配本地环境、维护登录和小号，或者用的是网页端、移动端、云端沙盒 Agent，也可以直接用官方托管的 **[Agent Reach Cloud](https://agent-reach.ai)**：
-
-- **更多现成平台**：除了小红书、X、Reddit、YouTube、B站等，还提供抖音、TikTok、微信公众号和视频号等更多云端数据源（完整清单见[中文使用文档](https://agent-reach.ai/zh/guide)）。
-- **三种接入方式**：远程 **MCP**（Cursor、Claude Code、Codex 等）、**OAuth**（网页版或云端 Agent）和 **HTTP API（API Key）**，共用同一账号、余额和调用记录。
-- **按量计费，无订阅**：按需充值，余额长期有效；只在调用成功时扣费，空结果和报错不收费。
-
-前往 **[agent-reach.ai](https://agent-reach.ai)**（右上角可切换中文）或看[中文使用文档](https://agent-reach.ai/zh/guide)，也可以把接入指南 `https://agent-reach.ai/llms.txt` 发给 Agent 自动配置。
+> 需要抖音、TikTok、微信公众号/视频号等更多平台，或不想维护本地环境？[Agent Reach Cloud](https://agent-reach.ai/?lang=zh&utm_source=github&utm_medium=readme&utm_content=platforms) 额外提供 60+ 云端数据源 → [查看完整平台清单](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools)。
 
 ---
 
-## 快速上手
+## 免费本地安装
 
 把这句话发给你的 Agent：
 
@@ -135,13 +155,13 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 帮我安装 Agent Reach：https://raw.githubusercontent.com/Panniantong/Agent-Reach/main/docs/install.md
 ```
 
-无论是安装还是升级，都只需要这一条命令就行了。
+无论是安装还是升级，都只需要这一句话就行了。
 
 剩下的 Agent 自己做完。过程中你可能会被问到：
 
 - **允许它执行命令**：如果 Agent 说自己不能运行命令，去它的设置里打开"允许执行命令"。
 - **装 uv**：uv 是一个安装命令行程序的小工具，不需要管理员密码。电脑上没有的话 Agent 会先装它，会跟你说一声。
-- **要不要加可选渠道**：装完后 Agent 会告诉你哪些已经能用（B站、V2EX、GitHub、YouTube、网页），以及还能加哪些。你选了再加，也可以以后随时说"帮我加上小红书"，一条命令就装好。
+- **要不要加可选渠道**：装完后 Agent 会告诉你哪些已经能用（B站、V2EX、GitHub、YouTube、网页），以及还能加哪些。你选了再加，也可以以后随时说"帮我加上小红书"，它就会自动装好。
 
 关于登录：部分平台会直接复用你电脑上已有的登录。想换成某个特定账号（比如小号），跟 Agent 说一声就行。Agent 从不替你登录，也不会要你的密码。
 
@@ -166,35 +186,25 @@ Agent Reach 装的所有东西（各渠道的工具、登录、设置）都放�
 
 出了问题，Agent 会告诉你是哪个平台、什么原因、下一步怎么做。常见问题见 [troubleshooting.md](docs/troubleshooting.md)。
 
----
+<details>
+<summary>开发者手动命令（可选）</summary>
 
-## 设计理念
-
-### 🔌 每个平台 = 首选 + 备选的有序工具列表
-
-每个平台的每个动作都有一个按顺序尝试的工具列表。比如读 B站视频先用 bili-cli，失败了自动换 B站公开接口；读网页先用 Jina Reader，再用 Exa。
-
-```mermaid
-flowchart LR
-    A[Agent] -->|agent-reach 渠道 动作| B[Agent Reach]
-    B --> C{按顺序尝试}
-    C -->|首选| D[上游工具 1]
-    C -->|失败时备选| E[上游工具 2]
-    D --> F[结果]
-    E --> F
-    F --> A
+```bash
+agent-reach channels                          # 有哪些渠道、每个渠道能做什么
+agent-reach bilibili search "大模型"           # agent-reach <渠道> <动作> [参数]
+agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 ```
 
-平台改版、工具失效是常态。换工具只是调整这个列表，Agent 的用法不变。
+</details>
 
 ---
 
 ## 安全性
 
 - **只读**：只搜索和读取，不发帖、不评论、不点赞、不私信。
-- **从不替你登录，也不要你的密码。** 部分平台会复用你电脑上已有的登录（只复制这一个网站，原浏览器不变）；确实需要重新登录时才打开专用窗口，由你本人完成。
-- **专用浏览器只对你这台电脑开放**，别的电脑连不上它。
+- **登录态只留本机，不上传、不读密码库。** 开源版使用独立后台专用浏览器（不弹窗、只对你这台电脑开放）。首次使用需登录的网站时，会从你 Chrome 复制这一个网站的登录态过去，原浏览器不变；需要重新登录时会打开专用窗口由你本人完成，Agent 从不替你登录，也不会要你的密码。详见[会话配置](agent_reach/skill/references/sessions.md)。
 - **建议用小号登录。** 复用过来的通常是主账号，而平台可能限制自动访问的账号。想换成小号，跟 Agent 说一声就行。
+- **不想碰任何个人账号？** 使用 [Agent Reach Cloud](https://agent-reach.ai/?lang=zh&utm_source=github&utm_medium=readme&utm_content=security)，由 Agent Reach 作者团队托管运行，完全不接触你的任何平台账号。
 - **Key 不要发在聊天里**：在你自己的终端里运行 `agent-reach configure groq-key` 填写。
 
 ### 🗑️ 卸载
@@ -209,7 +219,7 @@ flowchart LR
 
 - 有新需求或者大家提了想要的渠道，我会陆续加上
 - 每个渠道我会尽量保证**能用、好用、免费**
-- 平台改了反爬或者 API 变了，我会想办法解决
+- 平台接口或页面改版了，我会尽快跟进适配
 
 Star 一下，下次需要的时候能找到。⭐
 
