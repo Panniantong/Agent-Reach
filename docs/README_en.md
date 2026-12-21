@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  Connect Grok Bot, Meta Muse, Claude Cowork, ChatGPT, Manus, OpenClaw and other personal agents to search and read X, Reddit, YouTube, XiaoHongShu…
+  Connect Grok Bot, Meta Muse, Claude Cowork, ChatGPT, Manus, OpenClaw and other personal agents<br>
+  to search and read X, Reddit, YouTube, XiaoHongShu…
 </p>
 
 <p align="center">

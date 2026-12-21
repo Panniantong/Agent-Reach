@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  接入 Grok Bot、Meta Muse、Claude Cowork、ChatGPT、Manus、OpenClaw 等个人 Agent，直接搜索和阅读 X、Reddit、YouTube、小红书……
+  接入 Grok Bot、Meta Muse、Claude Cowork、ChatGPT、Manus、OpenClaw 等个人 Agent<br>
+  直接搜索和阅读 X、Reddit、YouTube、小红书……
 </p>
 
 <p align="center">
