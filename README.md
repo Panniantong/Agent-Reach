@@ -121,7 +121,7 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 
 - **更多现成平台**：除了小红书、X、Reddit、YouTube、B站等，还提供抖音、TikTok、微信公众号和视频号等更多云端数据源（完整清单见[中文使用文档](https://agent-reach.ai/zh/guide)）。
 - **三种接入方式**：远程 **MCP**（Cursor、Claude Code、Codex 等）、**OAuth**（网页版或云端 Agent）和 **HTTP API（API Key）**，共用同一账号、余额和调用记录。
-- **按量计费，无订阅**：按需美元充值（Stripe），余额长期有效；只在调用成功时扣费，空结果和报错不收费。
+- **按量计费，无订阅**：按需充值，余额长期有效；只在调用成功时扣费，空结果和报错不收费。
 
 前往 **[agent-reach.ai](https://agent-reach.ai)**（右上角可切换中文）或看[中文使用文档](https://agent-reach.ai/zh/guide)，也可以把接入指南 `https://agent-reach.ai/llms.txt` 发给 Agent 自动配置。
 
