@@ -42,7 +42,9 @@ Some channel tools install at tested versions; others use a supported range. `ag
 
 ## Reusing existing sessions
 
-`login CHANNEL` opens the Reach dedicated window. The user logs in there. Personal Chrome sessions are never imported. `browser setup` prepares the dedicated extension and connection; an incompatible existing Bridge is left untouched and reported.
+For browser-backed channels, `login CHANNEL` opens the dedicated window for you to sign in. Preparing a session for a browser-backed action can also copy that site's cookies from a non-dedicated profile connected to the Browser Bridge, even without `--import-existing`, or restore an older Reach-owned site snapshot. They do not directly read a personal browser's cookie database. The source browser is unchanged, but the copied cookies can use that profile's account.
+
+Use `agent-reach browser profiles` to see connected profiles. If more than one has cookies for the site, Reach asks you to choose with `agent-reach browser use ID` rather than choosing an account silently. `agent-reach login CHANNEL --import-existing` explicitly refreshes the site's copied session. `browser setup` prepares the dedicated extension and connection; an incompatible existing Bridge is left untouched and reported. See [session setup](../agent_reach/skill/references/sessions.md) for login, logout, and account switching.
 
 Boss requires an existing CDP BOSS page. Select it with `browser bind boss http://127.0.0.1:PORT`. Only explicit `login boss --new-browser` may open its persistent dedicated profile. After the user confirms login and stability, run `login boss --sync`. Do not clear risk locks or switch profiles to retry a platform block.
 

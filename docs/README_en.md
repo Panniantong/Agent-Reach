@@ -86,7 +86,7 @@ agent-reach read https://www.v2ex.com/t/123   # picks the channel from the link
 ### ✅ Before you start, you might want to know
 
 - **Which agents?** Every agent.
-- **Does it touch my browser and accounts?** Login channels use Agent Reach's own browser, in the background without windows. The first time a site is used, that site's login is copied over from your Chrome; your browser is not changed and passwords are never read. The copied login is usually your main account, so switching to a secondary one is recommended, see Security below. Details: [session setup](../agent_reach/skill/references/sessions.md).
+- **Does it touch my browser and accounts?** Browser channels use Agent Reach's dedicated browser. When a channel prepares its session, it can copy that site's cookies from a non-dedicated browser connected to the Browser Bridge; it does not directly read a personal browser's cookie database. If several connected profiles have that site's cookies, it asks you to choose one instead of choosing an account silently. It may also restore an older Reach-owned site snapshot. The source browser is not changed and passwords are not read. Check which account is connected before using a login channel; a secondary account is recommended. Details: [session setup](../agent_reach/skill/references/sessions.md).
 
 ---
 
