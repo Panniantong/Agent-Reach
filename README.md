@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="#快速上手">快速开始</a> · <a href="https://agent-reach.ai">云端版</a> · <a href="docs/README_en.md">English</a>
+  <a href="#快速上手">快速开始</a> · <a href="https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=nav">云端版</a> · <a href="docs/README_en.md">English</a>
 </p>
 
 <p align="center">
@@ -88,6 +88,17 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 - **适用于哪些 Agent？** 一切 Agent 都能用。
 - **会碰我的浏览器和账号吗？** 要登录的平台用 Agent Reach 自己的专用浏览器，在后台运行、不弹窗。第一次用某个网站时，会把你 Chrome 里这个网站的登录复制一份过去，原浏览器不变，不读密码库。复制过来的通常是主账号，建议换成小号，做法见下面的"安全性"。详见[会话配置](agent_reach/skill/references/sessions.md)。
 
+### 两种用法，任选其一
+
+- **开源版**（就是这个仓库）：装在你自己电脑上，免费，用你自己的账号登录各平台 → [快速上手](#快速上手)
+- **云端版 Agent Reach Cloud**：不用安装、不用维护登录和小号，平台更多（抖音、TikTok、微信公众号和视频号等），网页版和手机上的 Agent 也能用，按量付费 → [agent-reach.ai](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=top)
+
+想马上试云端版？把这句话发给你的 Agent，它会自己接好，浏览器里点一下授权就能用：
+
+```
+帮我接入 Agent Reach Cloud，按照 https://agent-reach.ai/llms.txt?utm_source=github 完成配置和浏览器授权，再免费检查账户是否连接成功。
+```
+
 ---
 
 ## 支持的平台
@@ -117,13 +128,13 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 
 ### ☁️ 官方云端版：Agent Reach Cloud
 
-开源版免费，全部跑在你自己电脑上。如果不想配本地环境、维护登录和小号，或者用的是网页端、移动端、云端沙盒 Agent，也可以直接用官方托管的 **[Agent Reach Cloud](https://agent-reach.ai)**：
+开源版免费，全部跑在你自己电脑上。如果不想配本地环境、维护登录和小号，或者用的是网页端、移动端、云端沙盒 Agent，也可以直接用官方托管的 **[Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=cloud_section)**：
 
-- **更多现成平台**：除了小红书、X、Reddit、YouTube、B站等，还提供抖音、TikTok、微信公众号和视频号等更多云端数据源（完整清单见[中文使用文档](https://agent-reach.ai/zh/guide)）。
+- **更多现成平台**：除了小红书、X、Reddit、YouTube、B站等，还提供抖音、TikTok、微信公众号和视频号等更多云端数据源（完整清单见[中文使用文档](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=cloud_section)）。
 - **三种接入方式**：远程 **MCP**（Cursor、Claude Code、Codex 等）、**OAuth**（网页版或云端 Agent）和 **HTTP API（API Key）**，共用同一账号、余额和调用记录。
 - **按量计费，无订阅**：按需充值，余额长期有效；只在调用成功时扣费，空结果和报错不收费。
 
-前往 **[agent-reach.ai](https://agent-reach.ai)**（右上角可切换中文）或看[中文使用文档](https://agent-reach.ai/zh/guide)，也可以把接入指南 `https://agent-reach.ai/llms.txt` 发给 Agent 自动配置。
+前往 **[agent-reach.ai](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=cloud_section)**（右上角可切换中文）或看[中文使用文档](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=cloud_section)。
 
 ---
 
