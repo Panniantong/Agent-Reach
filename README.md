@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="#快速上手">快速开始</a> · <a href="docs/README_en.md">English</a>
+  <a href="#快速上手">快速开始</a> · <a href="https://agent-reach.ai">云端版</a> · <a href="docs/README_en.md">English</a>
 </p>
 
 <p align="center">
@@ -114,6 +114,16 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 - **默认**：装好就能用；不想要也可以去掉，以后更新不会再加回来。
 - **可选**：说一句"帮我加上 XX"就开启，需要的软件会自动装好。
 - **实验**：能用，但平台反爬更严，可能随时失效。
+
+### ☁️ 官方云端版：Agent Reach Cloud
+
+开源版免费，全部跑在你自己电脑上。如果不想配本地环境、维护登录和小号，或者用的是网页端、移动端、云端沙盒 Agent，也可以直接用官方托管的 **[Agent Reach Cloud](https://agent-reach.ai)**：
+
+- **更多现成平台**：除了小红书、X、Reddit、YouTube、B站等，还提供抖音、TikTok、微信公众号和视频号等更多云端数据源（完整清单见[中文使用文档](https://agent-reach.ai/zh/guide)）。
+- **三种接入方式**：远程 **MCP**（Cursor、Claude Code、Codex 等）、**OAuth**（网页版或云端 Agent）和 **HTTP API（API Key）**，共用同一账号、余额和调用记录。
+- **按量计费，无订阅**：按需美元充值（Stripe），余额长期有效；只在调用成功时扣费，空结果和报错不收费。
+
+前往 **[agent-reach.ai](https://agent-reach.ai)**（右上角可切换中文）或看[中文使用文档](https://agent-reach.ai/zh/guide)，也可以把接入指南 `https://agent-reach.ai/llms.txt` 发给 Agent 自动配置。
 
 ---
 
