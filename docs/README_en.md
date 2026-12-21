@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick Start</a> · <a href="../README.md">中文</a>
+  <a href="#quick-start">Quick Start</a> · <a href="https://agent-reach.ai">Cloud</a> · <a href="../README.md">中文</a>
 </p>
 
 <p align="center">
@@ -114,6 +114,16 @@ This table reflects the current release.
 - **default**: works right after install; you can remove one, and updates won't add it back.
 - **optional**: say "add XX" to turn it on; whatever it needs is installed for you.
 - **experimental**: works, but the platform fights automation harder and it can break at any time.
+
+### ☁️ Agent Reach Cloud (Official Hosted)
+
+The open-source version is free and runs locally on your machine. If you'd rather not manage local setup, logins, and secondary accounts, or you use a web, mobile, or cloud-sandbox agent, you can use the officially hosted **[Agent Reach Cloud](https://agent-reach.ai)** instead:
+
+- **More ready-to-use platforms**: alongside X, Reddit, YouTube, Bilibili, and XiaoHongShu, it adds hosted access to TikTok, Douyin, WeChat (Official Accounts and Channels), and more (see the [usage guide](https://agent-reach.ai/guide) for full coverage).
+- **Three ways to connect**: remote **MCP** (Cursor, Claude Code, Codex, etc.), **OAuth** (web or cloud agents), and **HTTP API** (API keys), all sharing one account, balance, and call history.
+- **Pay-as-you-go, no subscription**: top up in USD via Stripe as needed and credits never expire; you only pay for successful calls, while empty results and errors cost nothing.
+
+Visit **[agent-reach.ai](https://agent-reach.ai)** or read the [usage guide](https://agent-reach.ai/guide), or send the setup guide `https://agent-reach.ai/llms.txt` to your agent to configure it automatically.
 
 ---
 
