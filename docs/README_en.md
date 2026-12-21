@@ -2,11 +2,11 @@
 <h1 align="center">👁️ Agent Reach</h1>
 
 <p align="center">
-  <strong>Let your AI agent reach the parts of the internet it can't reach on its own</strong>
+  <strong>Let your personal AI agent reach the parts of the internet it can't reach on its own</strong>
 </p>
 
 <p align="center">
-  Let your agent search and read X, Reddit, YouTube, XiaoHongShu…
+  Connect Grok Bot, Meta Muse, Claude Cowork, ChatGPT, Manus, OpenClaw and other personal agents to search and read X, Reddit, YouTube, XiaoHongShu…
 </p>
 
 <p align="center">
@@ -66,16 +66,16 @@
 
 ## Why Agent Reach?
 
-**Agent Reach connects your agent to the internet for real, giving it the platforms and abilities it can't reach on its own.**
+**Agent Reach connects your personal agent to the internet for real, giving it the platforms and abilities it can't reach on its own.**
 
-CLI agents such as Claude Code, Codex, Hermes Agent and OpenClaw come with web search and page fetching, but they mostly can't reach:
+Today's personal agents (Grok Bot, Meta Muse, Claude Cowork, ChatGPT, Manus, Perplexity Computer, OpenClaw, Claude Code, Codex, and more) usually come with web search, but they mostly can't reach:
 
 - **Features that need a login**: searching XiaoHongShu notes, checking an X account's latest posts, reading job details, and more.
 - **What's inside video**: YouTube and Bilibili subtitles, plus speech-to-text for YouTube videos and Xiaoyuzhou podcasts.
 - **Chinese platforms**: Bilibili, XiaoHongShu, V2EX and Xueqiu, which general search covers poorly.
 - **Clean structured data**: Xueqiu quotes, V2EX topics and replies, GitHub repos and issues, already cleaned up.
 
-Agent Reach installs and tests the tools behind these platforms for you, so your agent can use them with one command:
+Agent Reach packages access to these platforms for you — install the open-source CLI locally to use them with one command, or connect Agent Reach Cloud to your personal agent via remote MCP / OAuth:
 
 ```bash
 agent-reach channels                          # which channels exist and what each can do
@@ -85,13 +85,15 @@ agent-reach read https://www.v2ex.com/t/123   # picks the channel from the link
 
 ### ✅ Before you start, you might want to know
 
-- **Which agents?** Every agent.
+- **Which personal agents work with it?** Almost any mainstream personal agent:
+  - **Cloud & desktop personal agents** (connect to Agent Reach Cloud via remote MCP / custom connectors): **Grok Bot**, **Meta Muse**, **Claude** (Claude Cowork / Desktop), **ChatGPT**, **Manus**, **Perplexity Computer**, and more.
+  - **Local / open-source personal & coding agents** (work with both open source and Cloud): **OpenClaw**, **WorkBuddy**, **Claude Code**, **Codex**, **Cursor**, and any agent that supports MCP or running commands.
 - **Does it touch my browser and accounts?** Login channels use Agent Reach's own browser, in the background without windows. The first time a site is used, that site's login is copied over from your Chrome; your browser is not changed and passwords are never read. The copied login is usually your main account, so switching to a secondary one is recommended, see Security below. Details: [session setup](../agent_reach/skill/references/sessions.md).
 
 ### Two ways to use it
 
 - **Open source** (this repo): runs on your own computer, free, and signs in to each platform with your own accounts → [Quick Start](#quick-start)
-- **Agent Reach Cloud**: nothing to install, no logins or secondary accounts to maintain, more platforms (Douyin, TikTok, WeChat Official Accounts and Channels, and more), works with web and mobile agents too, pay as you go → [agent-reach.ai](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=top)
+- **Agent Reach Cloud**: nothing to install, no logins or secondary accounts to maintain, more platforms (Douyin, TikTok, WeChat Official Accounts and Channels, and more), works with web and mobile agents too, pay as you go → [agent-reach.ai](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=two_ways)
 
 Want to try Cloud right now? Send this line to your agent; it sets itself up, and one click in your browser to authorize gets you going:
 
@@ -176,27 +178,6 @@ Just tell your agent in plain words:
 | "Let my other AI use it too" | gives that AI its own copy of the instructions |
 
 When something goes wrong, your agent tells you which platform, why, and what to do next. Common problems: [troubleshooting.md](troubleshooting.md).
-
----
-
-## Design Philosophy
-
-### 🔌 Every platform = an ordered list of tools (primary + fallbacks)
-
-Each action on each platform has an ordered list of tools to try. Reading a Bilibili video tries bili-cli first and falls back to Bilibili's public API; reading a web page tries Jina Reader, then Exa.
-
-```mermaid
-flowchart LR
-    A[Agent] -->|agent-reach channel action| B[Agent Reach]
-    B --> C{try in order}
-    C -->|preferred| D[upstream tool 1]
-    C -->|fallback on failure| E[upstream tool 2]
-    D --> F[result]
-    E --> F
-    F --> A
-```
-
-Platforms change and tools break all the time. Switching tools only means updating that list; the way your agent uses Agent Reach stays the same.
 
 ---
 
