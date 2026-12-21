@@ -121,7 +121,7 @@ The open-source version is free and runs locally on your machine. If you'd rathe
 
 - **More ready-to-use platforms**: alongside X, Reddit, YouTube, Bilibili, and XiaoHongShu, it adds hosted access to TikTok, Douyin, WeChat (Official Accounts and Channels), and more (see the [usage guide](https://agent-reach.ai/guide) for full coverage).
 - **Three ways to connect**: remote **MCP** (Cursor, Claude Code, Codex, etc.), **OAuth** (web or cloud agents), and **HTTP API** (API keys), all sharing one account, balance, and call history.
-- **Pay-as-you-go, no subscription**: top up in USD via Stripe as needed and credits never expire; you only pay for successful calls, while empty results and errors cost nothing.
+- **Pay-as-you-go, no subscription**: top up as needed and credits never expire; you only pay for successful calls, while empty results and errors cost nothing.
 
 Visit **[agent-reach.ai](https://agent-reach.ai)** or read the [usage guide](https://agent-reach.ai/guide), or send the setup guide `https://agent-reach.ai/llms.txt` to your agent to configure it automatically.
 
