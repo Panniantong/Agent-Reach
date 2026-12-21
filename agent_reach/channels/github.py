@@ -201,7 +201,7 @@ class GitHubChannel(Channel):
                 published_at=issue.get("created_at"),
                 text="\n".join(parts).strip(),
                 raw={
-                    "state": "merged" if merged_at else issue.get("state"),
+                    "state": issue.get("state"),
                     "labels": [lb.get("name") for lb in issue.get("labels", [])],
                     "comments": comment_count,
                     "comments_returned": len(comments),

@@ -48,7 +48,7 @@ def test_read_paginates_comments_and_reports_merged_pull_request():
     last_comment = "@user-101 (CONTRIBUTOR"
     assert item["text"].index(first_comment) < item["text"].index(last_comment)
     assert item["raw"] == {
-        "state": "merged",
+        "state": "closed",
         "labels": [],
         "comments": 101,
         "comments_returned": 101,
