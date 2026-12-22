@@ -13,13 +13,14 @@ import urllib.request
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
+    PLATFORM_BLOCKED,
     RATE_LIMITED,
     UPSTREAM_BROKEN,
     ReachError,
     make_item,
 )
 from agent_reach.runtime.run import http_request
-from agent_reach.utils.url import normalize_public_http_url
+from agent_reach.utils.url import host_matches, normalize_public_http_url
 
 from .base import Action, Channel, Param
 
@@ -65,6 +66,46 @@ def _is_antibot_page(body: bytes) -> bool:
         "ray id" in sample or "/cdn-cgi/challenge-platform/" in sample
     )
     return (jina_captcha_warning and challenge_structure) or cloudflare_block
+
+
+#: How Reddit's two block pages open. Posts that quote these lines start differently.
+_REDDIT_BLOCK_RE = re.compile(
+    r"(?:#{1,6}\s*)?(?:"
+    r"you['’]ve been blocked by network security\.\s+"
+    r"to continue,\s+log in to your reddit account or use your developer token\b"
+    r"|whoa there, pardner!\s+your request has been blocked due to a network policy\.)",
+    re.IGNORECASE,
+)
+
+
+def _reject_reddit_block(url: str, text: str) -> None:
+    if host_matches(url, "reddit.com", "redd.it") and _REDDIT_BLOCK_RE.match(text.strip()):
+        # Final and not UPSTREAM_BROKEN: the reader works, so it must not be paused for other sites.
+        raise ReachError(
+            PLATFORM_BLOCKED, "Reddit refused this network and returned its block page instead of the post",
+            hint="Do not retry. Reddit refused this network; the user can open the post in their own browser.",
+        )
+
+
+def _exa_body(text: str) -> str:
+    """Body of Exa's Markdown heading wrapper (`# Title\\nURL: ...\\n\\n<body>`), or raw text."""
+    lines = text.lstrip().splitlines()
+    if len(lines) < 2 or not lines[0].startswith("# "):
+        return text
+    i = 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i >= len(lines) or not lines[i].startswith("URL:"):
+        return text
+    i += 1
+    while i < len(lines) and (
+        not lines[i].strip()
+        or _EXA_HEADER_RE.match(lines[i])
+        or lines[i].startswith("Published Date:")
+        or lines[i].strip() in ("Highlights:", "Text:")
+    ):
+        i += 1
+    return "\n".join(lines[i:])
 
 
 def _public_url(target: str) -> str:
@@ -197,7 +238,9 @@ class WebChannel(Channel):
                 "Jina Reader 返回了反爬验证页，未获取到目标内容；"
                 "请改用站点专用工具或浏览器读取"
             )
-        return body.decode("utf-8")
+        text = body.decode("utf-8")
+        _reject_reddit_block(url, _parse_jina(url, text)["text"] or "")
+        return text
 
     # ── unified entry backends ──
 
@@ -216,9 +259,11 @@ class WebChannel(Channel):
         items = _parse_exa_text(text)
         if items:
             items[0]["url"] = items[0]["url"] or url
+            _reject_reddit_block(url, items[0].get("text") or "")
             return items[:1]
         if not text.strip():
             raise ReachError(UPSTREAM_BROKEN, "Exa returned no content")
+        _reject_reddit_block(url, _exa_body(text))
         return [make_item(url=url, text=text.strip())]
 
     def _jina_read(self, *, target: str, timeout: float) -> list:
