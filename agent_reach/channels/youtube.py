@@ -243,7 +243,7 @@ class YouTubeChannel(Channel):
     # ── unified entry backends ──
 
     def _ytdlp_read(self, *, target: str, timeout: float) -> list:
-        out = _run_ytdlp(["--dump-json", "--skip-download", _video_url(target)], timeout)
+        out = _run_ytdlp(["--dump-json", "--skip-download", "--no-playlist", _video_url(target)], timeout)
         info = json.loads(out.splitlines()[-1])
         return [
             make_item(
@@ -282,7 +282,7 @@ class YouTubeChannel(Channel):
         with private_temporary_directory(prefix="agent-reach-subs-") as tmp:
             info_path = os.path.join(tmp, "info.json")
             deadline = time.monotonic() + timeout  # one budget for both yt-dlp calls
-            info = json.loads(_run_ytdlp(["-J", url], timeout))
+            info = json.loads(_run_ytdlp(["-J", "--no-playlist", url], timeout))
             with open(info_path, "w", encoding="utf-8") as fh:
                 json.dump(info, fh)
             choice = _pick_subtitle_track(info, wanted, compiled=compiled)

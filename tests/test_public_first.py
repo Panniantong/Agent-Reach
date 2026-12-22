@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from agent_reach.channels.linkedin import LinkedInChannel
+from agent_reach.channels.reddit import RedditChannel
 from agent_reach.channels.web import WebChannel
 from agent_reach.runtime import cli, manage, state, tools
 from agent_reach.runtime.dispatch import run_action
@@ -114,6 +115,107 @@ def test_shells_and_login_pages_are_not_successful_read_results(monkeypatch, tit
     out = run_action(LinkedInChannel(), "read", {"target": URL})
     assert not out["ok"] and out["error"]["code"] == "NEED_LOGIN"
     assert any(a["result"] == "INSUFFICIENT_CONTENT" for a in out["meta"]["attempts"])
+
+
+REDDIT_URL = "https://www.reddit.com/r/Python/comments/abc123/example/"
+REDDIT_BLOCK_TEXT = (
+    "You've been blocked by network security.\n\n"
+    "To continue, log in to your Reddit account or use your developer token.\n\n"
+    "If you think you've been blocked by mistake, file a ticket below."
+)
+OLD_REDDIT_BLOCK_TEXT = (
+    "## whoa there, pardner!\n\nYour request has been blocked due to a network policy.\n\n"
+    "Try logging in or creating an account here to get back to browsing."
+)
+
+
+@pytest.fixture
+def jina_page(monkeypatch):
+    """Serve one page through the real Jina reader code; only the network is replaced."""
+    def serve(title, url, text):
+        body = f"Title: {title}\n\nURL Source: {url}\n\nMarkdown Content:\n{text}".encode()
+        response = Mock(read=lambda _limit: body)
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: response)
+    return serve
+
+
+@pytest.mark.parametrize("url,title,text", [
+    pytest.param(REDDIT_URL, "", REDDIT_BLOCK_TEXT, id="plain-heading"),
+    pytest.param(REDDIT_URL, "Reddit", "# " + REDDIT_BLOCK_TEXT.replace("'", "’"), id="markdown-heading"),
+    pytest.param(REDDIT_URL.replace("www", "old"), "Blocked", OLD_REDDIT_BLOCK_TEXT, id="old-reddit"),
+])
+@pytest.mark.parametrize("added,args,code,site_calls", [
+    (False, ["reddit", "read"], "UPSTREAM_BROKEN", 1),
+    (True, ["reddit", "read"], "UPSTREAM_BROKEN", 1),
+    (False, ["reddit", "read", "--backend", "public-web"], "PLATFORM_BLOCKED", 0),
+    (False, ["read", "--backend", "jina"], "PLATFORM_BLOCKED", 0),
+    (False, ["web", "read"], "PLATFORM_BLOCKED", 0),
+])
+def test_reddit_block_page_is_never_a_successful_read(
+    monkeypatch, capsys, jina_page, url, title, text, added, args, code, site_calls
+):
+    jina_page(title, url, text)
+    site = Mock(side_effect=ReachError("UPSTREAM_BROKEN", "Reddit JSON returned HTTP 403"))
+    monkeypatch.setattr(RedditChannel, "_opencli_read", site)
+    if added:
+        data = state.load()
+        data["channels"]["reddit"] = {"added_at": state.now()}
+        state.save(data)
+    assert cli.main([*args, url]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert not out["ok"] and out["items"] == []
+    assert out["error"]["code"] == code
+    assert site.call_count == site_calls
+    assert any(a["backend"].endswith("jina") and a["result"] == "PLATFORM_BLOCKED" for a in out["meta"]["attempts"])
+    saved = state.load()
+    assert not saved.get("cooldowns")
+    assert "jina" not in saved.get("backend_health", {}).get("web", {}).get("read", {})
+
+
+@pytest.mark.parametrize("text", [
+    "I get 'You've been blocked by network security.' How can I read this post?",
+    "You've been blocked by network security.\n\nThis is the error I am asking about, not the post content.",
+    "Reddit showed this message:\n" + REDDIT_BLOCK_TEXT,
+    "## whoa there, pardner!\nMy Python thread is blocked on a queue. How do I debug it?",
+])
+def test_reddit_posts_discussing_blocks_are_still_readable(jina_page, text):
+    jina_page("Blocked", REDDIT_URL, text)
+    out = run_action(RedditChannel(), "read", {"target": REDDIT_URL}, only_backend="public-web")
+    assert out["ok"] and out["items"][0]["text"] == text
+
+
+def test_reddit_block_wording_on_another_site_is_content(jina_page):
+    jina_page("A page about Reddit", "https://example.com/post", REDDIT_BLOCK_TEXT)
+    out = run_action(WebChannel(), "read", {"target": "https://example.com/post"}, only_backend="jina")
+    assert out["ok"] and out["items"][0]["text"] == REDDIT_BLOCK_TEXT
+
+
+@pytest.mark.parametrize("url,payload", [
+    pytest.param(REDDIT_URL, f"Title: Reddit\nURL: {REDDIT_URL}\n\n{REDDIT_BLOCK_TEXT}", id="exa-title-format"),
+    pytest.param(REDDIT_URL, f"# Reddit\nURL: {REDDIT_URL}\n\n{REDDIT_BLOCK_TEXT}", id="exa-markdown-heading"),
+    pytest.param(
+        REDDIT_URL.replace("www", "old"),
+        f"# Blocked\nURL: {REDDIT_URL.replace('www', 'old')}\n\n{OLD_REDDIT_BLOCK_TEXT}",
+        id="exa-markdown-old-reddit",
+    ),
+])
+def test_reddit_block_page_is_also_rejected_on_exa_backend(monkeypatch, capsys, url, payload):
+    monkeypatch.setattr("agent_reach.channels.web._exa_call", lambda *a, **k: payload)
+    assert cli.main(["read", "--backend", "exa", url]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert not out["ok"] and out["error"]["code"] == "PLATFORM_BLOCKED"
+    assert "without a login" not in (out["error"].get("hint") or "").lower()
+
+
+def test_reddit_block_wording_on_another_site_in_exa_markdown_format_is_content(monkeypatch, capsys):
+    other_url = "https://example.com/post"
+    payload = f"# A page about Reddit\nURL: {other_url}\n\n{REDDIT_BLOCK_TEXT}"
+    monkeypatch.setattr("agent_reach.channels.web._exa_call", lambda *a, **k: payload)
+    assert cli.main(["read", "--backend", "exa", other_url]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] and REDDIT_BLOCK_TEXT in out["items"][0]["text"]
 
 
 def test_confirmed_destination_cooldown_blocks_every_path(public_search):

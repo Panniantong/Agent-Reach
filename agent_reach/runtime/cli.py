@@ -41,6 +41,8 @@ from .sessions import clear_session, has_login_state, import_legacy_state, sessi
 _MANAGEMENT = (
     "setup", "add", "remove", "update", "doctor", "uninstall", "configure", "version",
 )
+#: Every command that is not a channel.
+_COMMANDS = ("channels", "check", "read", "login", "logout", "browser", "skill", *_MANAGEMENT)
 
 #: Budget for rebuilding a session after a native login exited 0 with no credential.
 _RECOVER_TIMEOUT = 30.0
@@ -48,7 +50,7 @@ _RECOVER_TIMEOUT = 30.0
 HELP = """agent-reach — internet access for AI agents (all output is JSON)
 
 For agents:
-  agent-reach channels                    list channels, actions, params
+  agent-reach channels [channel...]       list channels, actions, params (or just the named ones)
   agent-reach <channel> <action> [args]   e.g. agent-reach bilibili search python
   agent-reach read <url>                  read a link with the matching channel
   Search/read try declared public web routes first; --backend selects a site tool
@@ -107,12 +109,17 @@ _SHOW_NOTICE = True
 
 def _emit(payload: dict) -> int:
     if _SHOW_NOTICE:
+        from .cloud_hint import maybe_hint_for_payload
         from .update_notice import notice
 
         info = notice()
         if info:
             meta = payload.get("meta")
             payload["meta"] = {**(meta if isinstance(meta, dict) else {}), "update": info}
+        cloud = maybe_hint_for_payload(payload)
+        if cloud:
+            meta = payload.get("meta")
+            payload["meta"] = {**(meta if isinstance(meta, dict) else {}), "cloud_hint": cloud}
     output = json.dumps(payload, ensure_ascii=False)
     try:
         output.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
@@ -152,7 +159,15 @@ def _parse_action_args(action: Action, args: Sequence[str]) -> Dict[str, object]
     return ns
 
 
+def _asks_help(args: Sequence[str]) -> bool:
+    """`-h` / `--help` as an option; after `--` it is a literal argument."""
+    options = args[:args.index("--")] if "--" in args else args
+    return "-h" in options or "--help" in options
+
+
 def _cmd_action(channel: Channel, args: Sequence[str]) -> int:
+    if _asks_help(args) and (args[0].startswith("-") or find_action(channel, args[0])):
+        return _cmd_channels([channel.name])
     if not args or args[0].startswith("-"):
         valid = ", ".join(a.name for a in channel.actions)
         return _bad_input(channel.name, None, f"missing action for {channel.name}; valid: {valid}")
@@ -189,9 +204,15 @@ def _cmd_read(args: Sequence[str]) -> int:
     return _emit(run_action(target, "read", {"target": ns.url}, timeout=ns.timeout, only_backend=ns.backend))
 
 
-def _cmd_channels(_args: Sequence[str]) -> int:
+def _cmd_channels(args: Sequence[str]) -> int:
+    """All channels, or only the ones named (`agent-reach channels bilibili`)."""
+    unknown = [name for name in args if _channel(name) is None]
+    if unknown:
+        return _bad_input(None, "channels", f"unknown channel: {', '.join(unknown)}; run `agent-reach channels`")
     channels = []
     for ch in unified_channels():
+        if args and ch.name not in args:
+            continue
         channels.append(
             {
                 "name": ch.name,
@@ -257,6 +278,12 @@ def _cmd_check(args: Sequence[str]) -> int:
             key = (r["channel"], r["action"])
             by_action[key] = by_action.get(key, False) or r["passed"]
         sys.stdout.write(f"\n{sum(by_action.values())}/{len(by_action)} actions working\n")
+        if _SHOW_NOTICE and not out["ok"]:
+            from .cloud_hint import format_text_tip, maybe_hint_for_payload
+
+            cloud = maybe_hint_for_payload(out)
+            if cloud:
+                sys.stdout.write(f"\n{format_text_tip(cloud)}\n")
         return 0 if out["ok"] else 1
     return _emit({"schema_version": SCHEMA_VERSION, **out})
 
@@ -558,6 +585,9 @@ def main(argv: Sequence[str]) -> int:
     _SHOW_NOTICE = argv[0] != "update"
     _apply_saved_proxy()
     head, rest = argv[0], argv[1:]
+    if head in _COMMANDS and _asks_help(rest):
+        sys.stdout.write(HELP)
+        return 0
     if head == "channels":
         return _cmd_channels(rest)
     if head == "check":
