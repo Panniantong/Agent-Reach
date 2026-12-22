@@ -11,9 +11,14 @@ channel coverage after rss (#360), github (#361), web (#363),
 reddit (#364), xueqiu (#365) and v2ex (#366).
 """
 
+import json as _json
 from pathlib import Path
 
+import pytest
+
+from agent_reach.channels import youtube as youtube_mod
 from agent_reach.channels.youtube import YouTubeChannel
+from agent_reach.runtime.result import BAD_INPUT, ReachError
 
 
 def _which(*present):
@@ -109,3 +114,87 @@ def test_ytdlp_uses_system_trust_store_when_ssl_cert_file_is_set(monkeypatch):
     monkeypatch.setenv("SSL_CERT_FILE", "/etc/ssl/corp-bundle.pem")
     argv = youtube._ytdlp_argv("--version")
     assert argv[argv.index("--compat-options") + 1] == "no-certifi"
+
+
+# --- playlist and channel links (#1141) ---
+
+def _record_ytdlp(monkeypatch, output: str) -> list:
+    calls = []
+
+    def fake_run(args, timeout, cwd=None):
+        calls.append(list(args))
+        return output
+
+    monkeypatch.setattr(youtube_mod, "_run_ytdlp", fake_run)
+    return calls
+
+
+def test_read_fetches_only_the_video_of_a_link_with_a_playlist(monkeypatch):
+    info = {"title": "the linked video", "webpage_url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"}
+    calls = _record_ytdlp(monkeypatch, _json.dumps(info) + "\n")
+    url = "https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLxyz&index=3"
+
+    items = YouTubeChannel()._ytdlp_read(target=url, timeout=10)
+
+    assert "--no-playlist" in calls[0]
+    assert calls[0][-1] == url
+    assert items[0]["title"] == "the linked video"
+
+
+def test_subtitle_fetches_only_the_video_of_a_link_with_a_playlist(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_run(args, timeout, cwd=None):
+        calls.append(list(args))
+        Path(cwd, "aaaaaaaaaaa.en.vtt").write_text("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhello\n", encoding="utf-8")
+        return "the linked video\n"
+
+    monkeypatch.setattr(youtube_mod, "_run_ytdlp", fake_run)
+
+    items = YouTubeChannel()._ytdlp_subtitle(
+        target="https://www.youtube.com/watch?v=aaaaaaaaaaa&list=RDaaaaaaaaaaa", lang="en", timeout=10
+    )
+
+    assert "--no-playlist" in calls[0]
+    assert items[0]["text"] == "hello"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.youtube.com/playlist?list=PLxyz",
+        "https://www.youtube.com/watch?list=PLxyz",
+        "https://www.youtube.com/@somechannel",
+        "https://www.youtube.com/@somechannel/videos",
+        "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+        "https://www.youtube.com/c/SomeName",
+        "https://www.youtube.com/user/somename",
+        "youtube.com/playlist?list=PLxyz",
+    ],
+)
+def test_read_and_subtitle_reject_playlist_and_channel_pages(monkeypatch, url):
+    calls = _record_ytdlp(monkeypatch, "")
+    ch = YouTubeChannel()
+
+    for call in (
+        lambda: ch._ytdlp_read(target=url, timeout=10),
+        lambda: ch._ytdlp_subtitle(target=url, lang="en", timeout=10),
+    ):
+        with pytest.raises(ReachError) as excinfo:
+            call()
+        assert excinfo.value.code == BAD_INPUT
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+        "https://m.youtube.com/watch?v=aaaaaaaaaaa&list=PLxyz",
+        "https://youtu.be/aaaaaaaaaaa?list=PLxyz",
+        "https://www.youtube.com/shorts/aaaaaaaaaaa",
+        "https://www.youtube.com/live/aaaaaaaaaaa",
+    ],
+)
+def test_video_links_are_passed_through(url):
+    assert youtube_mod._video_url(url) == url
