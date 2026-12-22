@@ -14,6 +14,8 @@ reddit (#364), xueqiu (#365) and v2ex (#366).
 import json
 from pathlib import Path
 
+import pytest
+
 from agent_reach.channels.youtube import YouTubeChannel
 
 
@@ -185,8 +187,6 @@ def test_subtitle_downloads_only_the_chosen_track(monkeypatch):
 
 
 def test_subtitle_without_wanted_track_is_not_found_and_skips_download(monkeypatch):
-    import pytest
-
     from agent_reach.channels import youtube
     from agent_reach.runtime.result import NOT_FOUND, ReachError
 
@@ -202,3 +202,118 @@ def test_subtitle_without_wanted_track_is_not_found_and_skips_download(monkeypat
 
     assert caught.value.code == NOT_FOUND
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(("wanted", "expected"), [
+    (["en.*"], ("en-GB", False)),
+    (["EN-gb"], ("en-GB", False)),
+    (["all", "-en.*"], ("de", False)),
+    (["fr"], ("fr", True)),
+])
+def test_subtitle_lang_accepts_ytdlp_patterns(wanted, expected):
+    from agent_reach.channels.youtube import _pick_subtitle_track
+
+    info = {
+        "subtitles": {"en-GB": _track(), "de": _track()},
+        "automatic_captions": {"en": _track(), "en-orig": _track(), "fr": _track(translated=True)},
+    }
+
+    assert _pick_subtitle_track(info, wanted) == expected
+
+
+@pytest.mark.parametrize("lang", ["(?i)en.*", "(?i)en"])
+def test_subtitle_lang_inline_global_flags_match_orig_track(monkeypatch, lang):
+    from agent_reach.channels import youtube
+
+    info = {"title": "Spoken", "automatic_captions": {"en-orig": _track(), "zh-Hans": _track(translated=True)}}
+
+    def fake_run(args, timeout, cwd=None):
+        if "-J" in args:
+            return json.dumps(info)
+        Path(cwd, "x.en-orig.vtt").write_text("WEBVTT\n\n00:00.000 --> 00:01.000\nspoken line\n", encoding="utf-8")
+        return ""
+
+    monkeypatch.setattr(youtube, "_run_ytdlp", fake_run)
+    items = YouTubeChannel()._ytdlp_subtitle(target="jNQXAC9IVRw", lang=lang, timeout=30.0)
+
+    assert items[0]["raw"]["lang"] == "en-orig"
+    assert items[0]["text"] == "spoken line"
+
+
+@pytest.mark.parametrize("info", [
+    pytest.param({"subtitles": {"en": _track()}}, id="with-subtitles"),
+    pytest.param({}, id="without-subtitles"),
+])
+def test_subtitle_rejects_an_invalid_lang_pattern(info):
+    from agent_reach.channels.youtube import _pick_subtitle_track
+    from agent_reach.runtime.result import BAD_INPUT, ReachError
+
+    with pytest.raises(ReachError) as caught:
+        _pick_subtitle_track(info, ["en["])
+
+    assert caught.value.code == BAD_INPUT
+
+
+@pytest.mark.parametrize("info", [
+    pytest.param({"title": "Has subs", "subtitles": {"en": _track()}}, id="with-subtitles"),
+    pytest.param({"title": "No subs"}, id="without-subtitles"),
+])
+def test_subtitle_rejects_an_invalid_lang_pattern_before_network(monkeypatch, info):
+    from agent_reach.channels import youtube
+    from agent_reach.runtime.result import BAD_INPUT, ReachError
+
+    calls = []
+
+    def fake_run(args, timeout, cwd=None):
+        calls.append(args)
+        return json.dumps(info)
+
+    monkeypatch.setattr(youtube, "_run_ytdlp", fake_run)
+    with pytest.raises(ReachError) as caught:
+        YouTubeChannel()._ytdlp_subtitle(target="jNQXAC9IVRw", lang="en[", timeout=30.0)
+
+    assert caught.value.code == BAD_INPUT
+    assert calls == []
+
+
+def test_default_langs_prefer_the_spoken_language_over_a_translation():
+    from agent_reach.channels.youtube import _DEFAULT_LANGS, _pick_subtitle_track
+
+    info = {"automatic_captions": {
+        "ar": _track(), "ar-orig": _track(), "en": _track(translated=True), "zh-Hans": _track(translated=True)}}
+    default = _DEFAULT_LANGS.split(",")
+
+    assert _pick_subtitle_track(info, default) == ("ar-orig", True)
+    assert _pick_subtitle_track({**info, "subtitles": {"ar": _track()}}, default) == ("ar", False)
+    # Spoken auto captions without an -orig key still beat machine translations on defaults.
+    no_orig = {"automatic_captions": {"ja": _track(), "en": _track(translated=True), "zh-Hans": _track(translated=True)}}
+    assert _pick_subtitle_track(no_orig, default) == ("ja", True)
+    # An explicit language is a request for that language, translated or not.
+    assert _pick_subtitle_track(info, ["en"]) == ("en", True)
+
+
+@pytest.mark.parametrize("spent", [18.0, 31.0])
+def test_subtitle_calls_share_one_time_budget(monkeypatch, spent):
+    from agent_reach.channels import youtube
+    from agent_reach.runtime.result import TIMEOUT, ReachError
+
+    now, budgets = [100.0], []
+
+    def fake_run(args, timeout, cwd=None):
+        budgets.append(timeout)
+        if "-J" in args:
+            now[0] += spent
+            return json.dumps({"title": "Demo", "subtitles": {"en": _track()}})
+        Path(cwd, "x.en.vtt").write_text("WEBVTT\n\n00:00.000 --> 00:01.000\nhello\n", encoding="utf-8")
+        return ""
+
+    monkeypatch.setattr(youtube.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(youtube, "_run_ytdlp", fake_run)
+    call = dict(target="C33hJGt-ySg", lang="en", timeout=30.0)
+    if spent > 30:
+        with pytest.raises(ReachError) as caught:
+            YouTubeChannel()._ytdlp_subtitle(**call)
+        assert caught.value.code == TIMEOUT and budgets == [30.0]
+    else:
+        assert YouTubeChannel()._ytdlp_subtitle(**call)[0]["text"] == "hello"
+        assert budgets == [30.0, 12.0]
