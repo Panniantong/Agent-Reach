@@ -72,6 +72,27 @@ def test_quote_preserves_us_share_class_for_both_backends(monkeypatch):
     assert tencent["items"][0]["title"] == "伯克希尔B (BRK.B)"
 
 
+@pytest.mark.parametrize(("symbol", "tencent_code"), [
+    ("BRK.B", "BRK.B.N"),
+    ("AAPL", "AAPL.OQ"),
+    ("GLD", "GLD.AM"),
+    ("NSRGY", "NSRGY.PS"),
+])
+def test_quote_and_search_drop_only_the_us_venue_suffix(monkeypatch, symbol, tencent_code):
+    def fake_http_request(url, timeout):
+        if "smartbox" in url:
+            return f'v_hint="us~{tencent_code.lower()}~name~~GP";'.encode()
+        fields = ["200", "name", tencent_code, "2", "1", "1"] + [""] * 24 + ["20261221160000", "1", "1", "2", "1"]
+        return (f'v_us{symbol}="' + "~".join(fields) + '";').encode("gbk")
+
+    monkeypatch.setattr("agent_reach.channels.xueqiu.http_request", fake_http_request)
+
+    for action, params in (("quote", {"symbol": symbol}), ("search", {"query": symbol})):
+        out = run_action(XueqiuChannel(), action, params, only_backend="tencent")
+        assert out["items"][0]["raw"]["symbol"] == symbol
+        assert out["items"][0]["url"] == f"https://xueqiu.com/S/{symbol}"
+
+
 def test_search_preserves_us_share_class(monkeypatch):
     def fake_http_request(url, timeout):
         assert url == "https://smartbox.gtimg.cn/s3/?v=2&q=BRK.B&t=all"
