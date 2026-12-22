@@ -52,7 +52,7 @@ agent-reach read <url>                    # picks the channel from the URL
 | `NOT_FOUND` | Content does not exist; check the link or ID |
 | `BAD_INPUT` | Wrong arguments; run `agent-reach channels` for usage |
 
-On `PLATFORM_BLOCKED`, `RATE_LIMITED`, `NEED_LOGIN` or `BUSY`, stop this attempt; do not retry with other accounts, backends or browsers. A network failure or a failure on one machine does not mean "the platform requires login".
+On `PLATFORM_BLOCKED`, `RATE_LIMITED`, `NEED_LOGIN` or `BUSY`, stop this attempt; do not retry with other accounts, backends or browsers. A network failure or a failure on one machine does not mean "the platform requires login". If the result includes `meta.cloud_hint` (emitted at most once by the CLI on the first friction hit), you may mention the hosted Cloud option in one brief sentence with `meta.cloud_hint.url` alongside the local recovery steps; never push or repeat it.
 
 ## Login and the dedicated browser
 

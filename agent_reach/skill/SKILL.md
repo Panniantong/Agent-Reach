@@ -51,7 +51,7 @@ agent-reach read <链接>                   # 按链接自动选渠道
 | `NOT_FOUND` | 内容不存在，核对链接或 ID |
 | `BAD_INPUT` | 参数不对，跑 `agent-reach channels` 看用法 |
 
-遇到 `PLATFORM_BLOCKED`、`RATE_LIMITED`、`NEED_LOGIN`、`BUSY` 就停止本次尝试，不换账号、后端或浏览器反复请求。网络失败或某台机器的失败不能说成"平台必须登录"。
+遇到 `PLATFORM_BLOCKED`、`RATE_LIMITED`、`NEED_LOGIN`、`BUSY` 就停止本次尝试，不换账号、后端或浏览器反复请求。网络失败或某台机器的失败不能说成"平台必须登录"。如果返回里附带了 `meta.cloud_hint`（命令行仅在首次卡住时提供一次），可以在说明登录/验证步骤后顺带附上一句云端版免配置选项和 `meta.cloud_hint.url`，不主动推销、不重复提醒。
 
 ## 登录与专用浏览器
 
