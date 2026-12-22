@@ -114,6 +114,64 @@ def test_web_missing_query_is_rejected_without_calling_exa():
     request.assert_not_called()
 
 
+def test_exa_read_parses_markdown_heading_metadata():
+    text = (
+        "# Example Article\n"
+        "URL: https://example.com/article\n"
+        "Published: 2026-12-20T10:30:00Z\n"
+        "Author: Ada Lovelace\n"
+        "\n"
+        "Article body line.\n"
+    )
+    with patch("agent_reach.channels.web._exa_call", return_value=text):
+        items = WebChannel()._exa_read(target="https://example.com/article", timeout=5)
+    assert len(items) == 1
+    item = items[0]
+    assert item["title"] == "Example Article"
+    assert item["url"] == "https://example.com/article"
+    assert item["author"] == "Ada Lovelace"
+    assert item["published_at"] == "2026-12-20T10:30:00Z"
+    assert item["text"] == "Article body line."
+    assert item["raw"]["author"] == "Ada Lovelace"
+
+
+def test_exa_parser_accepts_bare_url_and_date_lines_after_heading():
+    from agent_reach.channels.web import _parse_exa_text
+    text = (
+        "# Bare Metadata\n"
+        "https://example.com/bare\n"
+        "2026-12-21\n"
+        "Author: Grace Hopper\n"
+        "Body text.\n"
+    )
+    items = _parse_exa_text(text)
+    assert len(items) == 1
+    assert items[0]["title"] == "Bare Metadata"
+    assert items[0]["url"] == "https://example.com/bare"
+    assert items[0]["published_at"] == "2026-12-21"
+    assert items[0]["author"] == "Grace Hopper"
+    assert items[0]["text"] == "Body text."
+
+
+def test_exa_parser_keeps_legacy_title_blocks():
+    from agent_reach.channels.web import _parse_exa_text
+    text = (
+        "Title: First\n"
+        "URL: https://example.com/one\n"
+        "Published: 2026-12-19\n"
+        "Author: Alan Turing\n"
+        "Highlights:\n"
+        "Snippet one.\n"
+    )
+    items = _parse_exa_text(text)
+    assert len(items) == 1
+    assert items[0]["title"] == "First"
+    assert items[0]["url"] == "https://example.com/one"
+    assert items[0]["published_at"] == "2026-12-19"
+    assert items[0]["author"] == "Alan Turing"
+    assert items[0]["text"] == "Snippet one."
+
+
 def _resp(body=b"# Example\nfull text\n"):
     """A urlopen() return value usable as a context manager."""
     cm = MagicMock()
