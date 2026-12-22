@@ -40,6 +40,8 @@ from .sessions import clear_session, has_login_state, import_legacy_state, sessi
 _MANAGEMENT = (
     "setup", "add", "remove", "update", "doctor", "uninstall", "configure", "version",
 )
+#: Every command that is not a channel.
+_COMMANDS = ("channels", "check", "read", "login", "logout", "browser", "skill", *_MANAGEMENT)
 
 HELP = """agent-reach — internet access for AI agents (all output is JSON)
 
@@ -143,7 +145,15 @@ def _parse_action_args(action: Action, args: Sequence[str]) -> Dict[str, object]
     return ns
 
 
+def _asks_help(args: Sequence[str]) -> bool:
+    """`-h` / `--help` as an option; after `--` it is a literal argument."""
+    options = args[:args.index("--")] if "--" in args else args
+    return "-h" in options or "--help" in options
+
+
 def _cmd_action(channel: Channel, args: Sequence[str]) -> int:
+    if _asks_help(args) and (args[0].startswith("-") or find_action(channel, args[0])):
+        return _cmd_channels([channel.name])
     if not args or args[0].startswith("-"):
         valid = ", ".join(a.name for a in channel.actions)
         return _bad_input(channel.name, None, f"missing action for {channel.name}; valid: {valid}")
@@ -182,6 +192,9 @@ def _cmd_read(args: Sequence[str]) -> int:
 
 def _cmd_channels(args: Sequence[str]) -> int:
     """All channels, or only the ones named (`agent-reach channels bilibili`)."""
+    unknown = [name for name in args if _channel(name) is None]
+    if unknown:
+        return _bad_input(None, "channels", f"unknown channel: {', '.join(unknown)}; run `agent-reach channels`")
     channels = []
     for ch in unified_channels():
         if args and ch.name not in args:
@@ -541,9 +554,7 @@ def main(argv: Sequence[str]) -> int:
     _SHOW_NOTICE = argv[0] != "update"
     _apply_saved_proxy()
     head, rest = argv[0], argv[1:]
-    if "-h" in rest or "--help" in rest:  # agents probe usage this way; answer instead of BAD_INPUT
-        if _channel(head) is not None:
-            return _cmd_channels([head])
+    if head in _COMMANDS and _asks_help(rest):
         sys.stdout.write(HELP)
         return 0
     if head == "channels":

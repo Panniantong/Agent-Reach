@@ -664,3 +664,22 @@ def test_subcommand_help_answers_instead_of_bad_input(capsys, fake_cli):
     for argv in (["add", "--help"], ["configure", "-h"]):
         assert unified.main(argv) == 0
         assert "agent-reach configure" in capsys.readouterr().out
+
+
+def test_help_after_double_dash_is_a_literal_query(capsys, fake_cli, monkeypatch):
+    seen = []
+
+    def fake_run(channel, action, params, **_kwargs):
+        seen.append((action, params["query"]))
+        return {"ok": True}
+
+    monkeypatch.setattr(unified, "run_action", fake_run)
+    assert _run(capsys, ["fake", "search", "--", "--help"])[0] == 0
+    assert seen == [("search", "--help")]
+
+
+@pytest.mark.parametrize("argv", [["bogus", "--help"], ["fake", "bogus", "--help"], ["channels", "bogus"]])
+def test_help_does_not_hide_unknown_names(capsys, fake_cli, argv):
+    code, out = _run(capsys, argv)
+    assert code == 1
+    assert out["error"]["code"] == "BAD_INPUT" and "bogus" in out["error"]["message"]
