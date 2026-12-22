@@ -27,7 +27,12 @@ _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 _ANTIBOT_SCAN_BYTES = 4096
 _EXA_MCP = "https://mcp.exa.ai/mcp"
-_EXA_HEADER_RE = re.compile(r"^(Title|URL|Published|Author):\s*(.*)$")
+_EXA_HEADER_RE = re.compile(
+    r"^(Title|URL(?: Source)?|Published(?: Time| Date)?|Author):\s*(.*)$",
+    re.IGNORECASE,
+)
+_EXA_BARE_URL_RE = re.compile(r"^https?://\S+$")
+_EXA_BARE_DATE_RE = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|[A-Z][a-z]{2,8} \d{1,2}, \d{4})(?:[T ].*)?$")
 _EXA_LIMIT_RE = re.compile(
     r"\b429\b|rate[ _-]?limit|too many requests|\bquota\b|"
     r"(?:usage|request|daily|monthly|free)[ _-]+limit|"
@@ -105,9 +110,28 @@ def _exa_call(tool: str, arguments: dict, timeout: float) -> str:
 
 
 def _parse_exa_text(text: str) -> list:
-    """Split Exa's `Title: / URL: / Published: / Author:` blocks into items."""
+    """Split Exa's metadata blocks into items.
+
+    Search results use ``Title: / URL: / Published: / Author:`` blocks. The
+    hosted ``web_fetch_exa`` tool instead starts with ``# <title>`` followed by
+    URL, published and author lines. Accept both shapes and keep the parsed
+    fields in ``raw``.
+    """
+    def build_item(fields: dict, body: list[str]) -> dict:
+        na = lambda v: None if v in (None, "", "N/A") else v  # noqa: E731
+        return make_item(
+            title=na(fields.get("title")),
+            url=na(fields.get("url")),
+            author=na(fields.get("author")),
+            published_at=na(fields.get("published")),
+            text="\n".join(body).strip(),
+            raw=fields,
+        )
+
     items = []
-    for block in re.split(r"\n(?=Title: )", "\n" + text.strip()):
+    stripped = text.strip()
+    legacy_blocks = re.split(r"\n(?=Title: )", "\n" + stripped)
+    for block in legacy_blocks:
         block = block.strip()
         if not block.startswith("Title:"):
             continue
@@ -118,25 +142,55 @@ def _parse_exa_text(text: str) -> list:
             m = _EXA_HEADER_RE.match(lines[i])
             if not m:
                 break
-            fields[m.group(1).lower()] = m.group(2).strip()
+            key = "url" if m.group(1).lower().startswith("url") else m.group(1).lower().split()[0]
+            fields[key] = m.group(2).strip()
             i += 1
         for line in lines[i:]:
             if line.strip() in ("Highlights:", "Text:"):
                 continue
             body.append(line)
-        na = lambda v: None if v in (None, "", "N/A") else v  # noqa: E731
-        items.append(
-            make_item(
-                title=na(fields.get("title")),
-                url=na(fields.get("url")),
-                author=na(fields.get("author")),
-                published_at=na(fields.get("published")),
-                text="\n".join(body).strip(),
-                raw=fields,
-            )
-        )
-    return items
+        items.append(build_item(fields, body))
 
+    if items:
+        return items
+
+    for block in re.split(r"\n(?=# )", "\n" + stripped):
+        block = block.strip()
+        if not block.startswith("# "):
+            continue
+        lines = block.splitlines()
+        fields = {"title": lines[0][2:].strip()}
+        body_start = 1
+        for i, line in enumerate(lines[1:], start=1):
+            raw_line = line.strip()
+            if not raw_line:
+                continue
+            m = _EXA_HEADER_RE.match(raw_line)
+            if m:
+                label = m.group(1).lower()
+                if label.startswith("url"):
+                    fields.setdefault("url", m.group(2).strip())
+                elif label.startswith("published"):
+                    fields.setdefault("published", m.group(2).strip())
+                elif label == "author":
+                    fields.setdefault("author", m.group(2).strip())
+                elif label == "title":
+                    fields["title"] = m.group(2).strip() or fields["title"]
+                body_start = i + 1
+                continue
+            if _EXA_BARE_URL_RE.match(raw_line):
+                fields.setdefault("url", raw_line)
+                body_start = i + 1
+                continue
+            if "published" not in fields and _EXA_BARE_DATE_RE.match(raw_line):
+                fields["published"] = raw_line
+                body_start = i + 1
+                continue
+            break
+        body = [line for line in lines[body_start:] if line.strip() not in ("Highlights:", "Text:")]
+        items.append(build_item(fields, body))
+
+    return items
 
 def _parse_jina(url: str, body: str) -> dict:
     title = re.search(r"^Title:\s*(.*)$", body, re.M)
@@ -228,3 +282,4 @@ class WebChannel(Channel):
         except RuntimeError as exc:
             raise ReachError(UPSTREAM_BROKEN, str(exc)) from None
         return [_parse_jina(url, body)]
+
