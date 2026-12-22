@@ -125,6 +125,7 @@ def test_config_save_works_when_chmod_is_refused(tmp_path, monkeypatch):
     assert stat.S_IMODE((home / "config.yaml").stat().st_mode) == 0o600
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
 def test_atomic_private_text_write_survives_a_refused_chmod(tmp_path, monkeypatch):
     """mkstemp creates the file 0600 already, so the fchmod only re-tightens."""
     monkeypatch.setattr(paths, "os", _OsShim(fchmod=_refused))
