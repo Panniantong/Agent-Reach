@@ -29,6 +29,12 @@
   💬 Questions, a platform you want added, or curious how others use it? Join our <a href="https://discord.gg/FN6hpGrYKg">Discord community</a>.
 </p>
 
+> [!IMPORTANT]
+> **Official Website & Package Disambiguation**
+>
+> - **Only official website & hosted MCP**: [**`https://agent-reach.ai`**](https://agent-reach.ai) is the only official website and remote MCP domain for Agent Reach. Any lookalike domains (such as `agentreach.cfd`, `agentreach.net`, etc.) are unrelated third-party sites — do not enter API keys or make payments on unofficial sites.
+> - **PyPI same-name package**: The PyPI package `agent-reach` is a separately maintained, unrelated project — do not install from PyPI via `pip`. To install this project locally, use the official GitHub Release (`uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip`, or see [docs/install.md](install.md)); to connect with zero local setup, use [**`https://agent-reach.ai`**](https://agent-reach.ai).
+
 ---
 
 ## ❤️ Sponsors
