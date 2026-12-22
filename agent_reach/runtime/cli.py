@@ -107,12 +107,17 @@ _SHOW_NOTICE = True
 
 def _emit(payload: dict) -> int:
     if _SHOW_NOTICE:
+        from .cloud_hint import maybe_hint_for_payload
         from .update_notice import notice
 
         info = notice()
         if info:
             meta = payload.get("meta")
             payload["meta"] = {**(meta if isinstance(meta, dict) else {}), "update": info}
+        cloud = maybe_hint_for_payload(payload)
+        if cloud:
+            meta = payload.get("meta")
+            payload["meta"] = {**(meta if isinstance(meta, dict) else {}), "cloud_hint": cloud}
     output = json.dumps(payload, ensure_ascii=False)
     try:
         output.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
@@ -257,6 +262,12 @@ def _cmd_check(args: Sequence[str]) -> int:
             key = (r["channel"], r["action"])
             by_action[key] = by_action.get(key, False) or r["passed"]
         sys.stdout.write(f"\n{sum(by_action.values())}/{len(by_action)} actions working\n")
+        if _SHOW_NOTICE and not out["ok"]:
+            from .cloud_hint import format_text_tip, maybe_hint_for_payload
+
+            cloud = maybe_hint_for_payload(out)
+            if cloud:
+                sys.stdout.write(f"\n{format_text_tip(cloud)}\n")
         return 0 if out["ok"] else 1
     return _emit({"schema_version": SCHEMA_VERSION, **out})
 
