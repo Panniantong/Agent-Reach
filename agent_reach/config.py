@@ -6,7 +6,6 @@ directories; the private directory is created only on the first write.
 """
 
 import os
-import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -20,6 +19,7 @@ from agent_reach.utils.paths import (
     home_dir,
     make_private_dir,
     read_small_text_no_follow,
+    set_private_mode,
 )
 
 _MAX_CONFIG_BYTES = 1024 * 1024
@@ -59,8 +59,8 @@ def _atomic_write_yaml(target: Path, data: dict) -> None:
     )
     tmp_path = Path(tmp_name)
     try:
-        if sys.platform != "win32" and hasattr(os, "fchmod"):
-            os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)
+        if sys.platform != "win32":
+            set_private_mode(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             yaml.safe_dump(
                 data,
@@ -76,8 +76,6 @@ def _atomic_write_yaml(target: Path, data: dict) -> None:
         # never follows the symlink into its target.
         _reject_symlink(target, "配置文件")
         os.replace(tmp_path, target)
-        if sys.platform != "win32":
-            os.chmod(target, stat.S_IRUSR | stat.S_IWUSR)
 
         # Persist the rename where directory fsync is supported.
         if sys.platform != "win32" and hasattr(os, "O_DIRECTORY"):

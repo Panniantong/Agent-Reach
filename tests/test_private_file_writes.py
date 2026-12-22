@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 
 import pytest
 
@@ -84,8 +85,8 @@ def test_make_private_dir_skips_chmod_when_mode_is_already_private(tmp_path, mon
     assert calls == []
 
 
-def test_make_private_dir_survives_a_refused_chmod(tmp_path, monkeypatch, capsys):
-    """A refused chmod warns and keeps the directory: doctor still runs (#684)."""
+def test_make_private_dir_fails_when_an_open_mode_cannot_be_tightened(tmp_path, monkeypatch):
+    """Others can read the directory and chmod is refused: do not store private data there."""
     fake = _OsShim(
         open=lambda *_a, **_k: 7,
         fstat=lambda _fd: _dir_stat(0o755),
@@ -95,19 +96,33 @@ def test_make_private_dir_survives_a_refused_chmod(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(paths, "os", fake)
     monkeypatch.setattr(paths.sys, "platform", "linux")
 
-    target = tmp_path / "sandboxed"
-    assert paths.make_private_dir(target) == target
-    assert str(target) in capsys.readouterr().err
+    with pytest.raises(PermissionError):
+        paths.make_private_dir(tmp_path / "sandboxed")
 
 
-def test_make_private_dir_survives_a_refused_directory_open(tmp_path, monkeypatch, capsys):
+def test_make_private_dir_fails_when_directory_cannot_be_opened(tmp_path, monkeypatch):
+    """If the directory cannot be opened to verify its mode, do not treat it as private."""
     fake = _OsShim(open=_refused, close=lambda _fd: None)
     monkeypatch.setattr(paths, "os", fake)
     monkeypatch.setattr(paths.sys, "platform", "linux")
 
-    target = tmp_path / "unreadable"
-    assert paths.make_private_dir(target) == target
-    assert str(target) in capsys.readouterr().err
+    with pytest.raises(PermissionError):
+        paths.make_private_dir(tmp_path / "unreadable")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
+def test_config_save_works_when_chmod_is_refused(tmp_path, monkeypatch):
+    from agent_reach.config import Config
+
+    home = tmp_path / "private"
+    home.mkdir(mode=0o700)
+    monkeypatch.setattr(paths.os, "fchmod", _refused)
+    monkeypatch.setattr(paths.os, "chmod", _refused)
+
+    Config(home / "config.yaml").set("groq_api_key", "value")
+
+    assert Config(home / "config.yaml").get("groq_api_key") == "value"
+    assert stat.S_IMODE((home / "config.yaml").stat().st_mode) == 0o600
 
 
 def test_atomic_private_text_write_survives_a_refused_chmod(tmp_path, monkeypatch):
