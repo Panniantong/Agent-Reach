@@ -204,6 +204,7 @@ def run_action(
     *,
     timeout: float = DEFAULT_TIMEOUT,
     only_backend: Optional[str] = None,
+    _record_receipt: bool = True,
 ) -> dict:
     """Execute one unified action and return the envelope dict."""
     started = time.monotonic()
@@ -216,7 +217,11 @@ def run_action(
     except ReachError as validation_error:
         return envelope(channel=channel.name, action=action_name, elapsed_ms=elapsed(), error=validation_error)
 
-    from . import public_web
+    from . import public_web, receipts
+
+    def _receipt(result: dict) -> None:
+        if _record_receipt and result.get("ok"):
+            receipts.record_result(channel, action.name, result.get("backend"), result.get("items"))
 
     public_only = only_backend == public_web.BACKEND and bool(action.public_web)
     backends = [b for b in action.backends if only_backend in (None, b[0]) or public_only]
@@ -239,6 +244,7 @@ def run_action(
             if public is not None:
                 attempts.extend(public["meta"]["attempts"])
                 if public["ok"] or public_only:
+                    _receipt(public)
                     public["meta"]["elapsed_ms"] = elapsed()
                     return public
             elif public_only:
@@ -277,7 +283,7 @@ def run_action(
                     continue
                 attempts.append({"backend": label, "result": "ok"})
                 _remember(channel, action_name, label, None)
-                return envelope(
+                result = envelope(
                     channel=channel.name,
                     action=action_name,
                     backend=label,
@@ -285,6 +291,8 @@ def run_action(
                     elapsed_ms=elapsed(),
                     attempts=attempts,
                 )
+                _receipt(result)
+                return result
         # Last resort for an added channel: every site backend failed (or is
         # paused after failing) with a transient error, so the public-web
         # route is tried once. This keeps the public-first rule (site tools
@@ -305,6 +313,7 @@ def run_action(
                     # Keep the site-backend failure in the trail, not just
                     # the public-web rows, so the fallback is auditable.
                     public["meta"]["attempts"] = attempts
+                    _receipt(public)
                     public["meta"]["elapsed_ms"] = elapsed()
                     return public
     except ReachError as exc:
