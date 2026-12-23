@@ -7,12 +7,14 @@ import os
 import re
 import shutil
 import sys
+import time
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
     NOT_FOUND,
     PLATFORM_BLOCKED,
     RATE_LIMITED,
+    TIMEOUT,
     ReachError,
     make_item,
 )
@@ -27,6 +29,7 @@ _VTT_TIME_RE = re.compile(
     r"(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}(?:[ \t]|$)"
 )
 _TAG_RE = re.compile(r"<[^>]+>")
+_DEFAULT_LANGS = "zh-Hans,zh,en,en-orig"
 _RAW_KEYS = ("id", "duration", "view_count", "like_count", "channel_id", "tags", "categories")
 
 
@@ -74,6 +77,85 @@ def _run_ytdlp(args: list, timeout: float, cwd=None) -> str:
         if "429" in err or "too many requests" in err:
             raise ReachError(RATE_LIMITED, exc.message) from None
         raise
+
+
+def _is_machine_translated(formats: list) -> bool:
+    return any("tlang=" in str(f.get("url", "")) for f in formats or [])
+
+
+def _compile_lang_patterns(wanted: list[str]) -> list[tuple[bool, re.Pattern[str] | None]]:
+    """Validate and compile yt-dlp `--sub-langs` entries into (exclude, regex | None for `all`)."""
+    compiled: list[tuple[bool, re.Pattern[str] | None]] = []
+    for entry in wanted:
+        exclude = entry.startswith("-")
+        pattern = entry.removeprefix("-")
+        if pattern == "all":
+            compiled.append((exclude, None))
+            continue
+        try:
+            compiled.append((exclude, re.compile(pattern, re.I)))
+        except re.error:
+            raise ReachError(BAD_INPUT, f"lang is not a valid pattern: {entry}") from None
+    return compiled
+
+
+def _match_langs(
+    patterns: list[tuple[bool, re.Pattern[str] | None]],
+    available: list[str],
+    *,
+    match_orig: bool = False,
+) -> list[str]:
+    """Codes in `available` chosen by compiled `patterns`, in order, like yt-dlp `--sub-langs`.
+    When `match_orig` is true, each pattern matches both `code` and `code` without a trailing `-orig`."""
+    picked: list[str] = []
+    for exclude, regex in patterns:
+        if regex is None:
+            codes = list(available)
+        elif match_orig:
+            exact = [c for c in available if regex.fullmatch(c)]
+            orig = [
+                c for c in available
+                if c not in exact and c.lower().endswith("-orig") and regex.fullmatch(c[:-5])
+            ]
+            codes = exact + orig
+        else:
+            codes = [c for c in available if regex.fullmatch(c)]
+        if exclude:
+            picked = [c for c in picked if c not in codes]
+        else:
+            picked += [c for c in codes if c not in picked]
+    return picked
+
+
+def _pick_subtitle_track(
+    info: dict,
+    wanted: list[str],
+    *,
+    compiled: list[tuple[bool, re.Pattern[str] | None]] | None = None,
+):
+    """Return (code, automatic) for the one track to download, or None.
+
+    1. subtitles written by a person, in the wanted order;
+    2. YouTube's captions of the spoken language, in the wanted order (`en` also finds `en-orig`);
+    3. with the default languages only: whatever language the video is spoken in;
+    4. machine translations, which YouTube answers with HTTP 429 much sooner.
+    """
+    patterns = _compile_lang_patterns(wanted) if compiled is None else compiled
+    manual = {k: v for k, v in (info.get("subtitles") or {}).items() if k != "live_chat" and v}
+    auto = {k: v for k, v in (info.get("automatic_captions") or {}).items() if v}
+    spoken = [c for c in auto if not _is_machine_translated(auto[c])]
+
+    for code in _match_langs(patterns, list(manual)):
+        return code, False
+    for code in _match_langs(patterns, spoken, match_orig=True):
+        return code, True
+    if ",".join(wanted) == _DEFAULT_LANGS:
+        for code in sorted(spoken, key=lambda c: not c.endswith("-orig")):
+            human = code.removesuffix("-orig")
+            return (human, False) if human in manual else (code, True)
+    for code in _match_langs(patterns, list(auto)):
+        return code, True
+    return None
 
 
 def _iso_date(yyyymmdd) -> str:
@@ -139,7 +221,7 @@ class YouTubeChannel(Channel):
             "Full subtitle text of a video (manual or auto captions)",
             (
                 Param("target", "video link or id"),
-                Param("lang", "preferred languages, comma separated", required=False, default="zh-Hans,zh,en,en-orig"),
+                Param("lang", "preferred languages, comma separated; by default falls back to the spoken language", required=False, default=_DEFAULT_LANGS),
             ),
             (("yt-dlp", "_ytdlp_subtitle"),),
             live_test={"target": "https://www.youtube.com/watch?v=jNQXAC9IVRw"},
@@ -161,7 +243,7 @@ class YouTubeChannel(Channel):
     # ── unified entry backends ──
 
     def _ytdlp_read(self, *, target: str, timeout: float) -> list:
-        out = _run_ytdlp(["--dump-json", "--skip-download", _video_url(target)], timeout)
+        out = _run_ytdlp(["--dump-json", "--skip-download", "--no-playlist", _video_url(target)], timeout)
         info = json.loads(out.splitlines()[-1])
         return [
             make_item(
@@ -196,33 +278,37 @@ class YouTubeChannel(Channel):
     def _ytdlp_subtitle(self, *, target: str, lang: str, timeout: float) -> list:
         url = _video_url(target)
         wanted = [x.strip() for x in lang.split(",") if x.strip()]
+        compiled = _compile_lang_patterns(wanted)
         with private_temporary_directory(prefix="agent-reach-subs-") as tmp:
-            out = _run_ytdlp(
+            info_path = os.path.join(tmp, "info.json")
+            deadline = time.monotonic() + timeout  # one budget for both yt-dlp calls
+            info = json.loads(_run_ytdlp(["-J", "--no-playlist", url], timeout))
+            with open(info_path, "w", encoding="utf-8") as fh:
+                json.dump(info, fh)
+            choice = _pick_subtitle_track(info, wanted, compiled=compiled)
+            if choice is None:
+                raise ReachError(NOT_FOUND, f"no subtitles in {', '.join(wanted)} for this video")
+            code, automatic = choice
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise ReachError(TIMEOUT, f"finding the subtitle track used the whole {timeout:.0f}s")
+            _run_ytdlp(
                 [
+                    "--load-info-json", info_path,
                     "--skip-download", "--no-simulate",
-                    "--write-subs", "--write-auto-subs",
-                    "--sub-langs", ",".join(wanted), "--sub-format", "vtt",
-                    "--print", "%(title)s",
+                    "--write-auto-subs" if automatic else "--write-subs",
+                    "--sub-langs", re.escape(code), "--sub-format", "vtt",
                     "-o", "%(id)s.%(ext)s",
-                    url,
                 ],
-                timeout,
+                left,
                 cwd=tmp,
             )
             files = [f for f in os.listdir(tmp) if f.endswith(".vtt")]
             if not files:
                 raise ReachError(NOT_FOUND, f"no subtitles in {', '.join(wanted)} for this video")
-
-            def rank(name: str) -> int:
-                code = name.rsplit(".", 2)[-2] if name.count(".") >= 2 else ""
-                return wanted.index(code) if code in wanted else len(wanted)
-
-            best = min(files, key=rank)
-            with open(os.path.join(tmp, best), encoding="utf-8", errors="replace") as fh:
+            with open(os.path.join(tmp, files[0]), encoding="utf-8", errors="replace") as fh:
                 text = vtt_to_text(fh.read())
-        title = next((ln for ln in out.splitlines() if ln.strip()), None)
-        code = best.rsplit(".", 2)[-2] if best.count(".") >= 2 else None
-        return [make_item(title=title, url=url, text=text, raw={"lang": code})]
+        return [make_item(title=info.get("title"), url=url, text=text, raw={"lang": code})]
 
     def _whisper_transcribe(self, *, target: str, timeout: float) -> list:
         from agent_reach.transcribe import NoProviderConfigured, TranscribeError
