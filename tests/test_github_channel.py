@@ -12,6 +12,7 @@ from agent_reach.runtime.dispatch import run_action
     [
         "https://github.com/cli/cli",
         "HTTPS://WWW.GITHUB.COM/cli/cli",
+        "HtTpS://WwW.GitHub.CoM:443/cli/cli",
     ],
 )
 def test_read_accepts_case_insensitive_scheme_and_host(target, monkeypatch):
