@@ -141,6 +141,10 @@ jobs:
         run: |
           git fetch --tags --force https://github.com/Panniantong/Agent-Reach.git 'refs/tags/v1.5.0:refs/tags/v1.5.0' || true
           git worktree add ../v15 v1.5.0
+          # Newer pipx refuses the runner's shared PIPX_HOME (/opt/pipx); give it a private one.
+          export PIPX_HOME="$RUNNER_TEMP/pipx" PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
+          echo "PIPX_HOME=$PIPX_HOME" >> "$GITHUB_ENV"
+          echo "PIPX_BIN_DIR=$PIPX_BIN_DIR" >> "$GITHUB_ENV"
           python -m pip install --quiet pipx
           python -m pipx install --python "$(python -c 'import sys;print(sys.executable)')" ../v15
           echo "$(python -m pipx environment --value PIPX_BIN_DIR)" >> "$GITHUB_PATH"

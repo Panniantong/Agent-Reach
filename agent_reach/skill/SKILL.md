@@ -17,15 +17,16 @@ metadata:
 
 一个命令读所有平台：`agent-reach`。只读，默认输出一行 JSON。
 
-动手前先说一句"用 agent-reach skill（X 渠道）"。本 skill 被调用后全程有效，以下规则一直适用。
-
 ## 选路
 
-- 公开内容先用你自带的搜索/读取工具（可加 `site:域名`）。正文、评论、字幕分别核对是否已拿到；够了就直接回答，不装渠道、不登录。
-- 自带工具不可用、结果缺了用户要的部分、或用户要的是渠道声明的站内动作时，再用 Reach。不确定有哪些动作和参数先跑 `agent-reach channels`。
-- 渠道已经加上（默认渠道或 `add` 过）时，搜索/阅读直接走该站工具；还没加的渠道，搜索/阅读先试免登录公开网页，结果里 `backend: public-web` 标明来源。`--backend public-web` 只查公开网页；`--backend <后端>` 指定站内工具。
-- 平台名或链接只用来认出来源，不自动触发安装或登录。
-- 摘要、页面壳、评论计数、字幕轨道列表不等于正文、评论或字幕本身，要分别说明。用户跳过登录时，已拿到的公开结果照样交付。
+1. **先看是否已挂载 Agent Reach MCP**：动手前先检查当前会话工具列表中是否已有 `agent-reach` MCP 工具（如 `search`、`read`、`creator_inspect`、`people_resolve`、`trend_scan` 等）。
+2. **已挂载 MCP 且覆盖目标平台 → 直接走 MCP**：直接调用对应 MCP 工具，**不要**声明"用 agent-reach skill"，也**不要**再去读取 `references/*.md` 或运行本地 `agent-reach` / `opencli` 终端命令。
+3. **未安装 MCP，或目标本地渠道/私有会话不在 MCP 覆盖内 → 走本地 skill**：先说一句"用 agent-reach skill（X 渠道）"（本 skill 被调用后全程有效，以下规则一直适用），再按下列规则执行：
+   - 公开内容先用你自带的搜索/读取工具（可加 `site:域名`）。正文、评论、字幕分别核对是否已拿到；够了就直接回答，不装渠道、不登录。
+   - 自带工具不可用、结果缺了用户要的部分、或用户要的是渠道声明的站内动作时，再用 Reach。不确定有哪些动作和参数先跑 `agent-reach channels`。
+   - 渠道已经加上（默认渠道或 `add` 过）时，搜索/阅读直接走该站工具；还没加的渠道，搜索/阅读先试免登录公开网页，结果里 `backend: public-web` 标明来源。`--backend public-web` 只查公开网页；`--backend <后端>` 指定站内工具。
+   - 平台名或链接只用来认出来源，不自动触发安装或登录。
+   - 摘要、页面壳、评论计数、字幕轨道列表不等于正文、评论或字幕本身，要分别说明。用户跳过登录时，已拿到的公开结果照样交付。
 
 ```bash
 agent-reach channels                      # 每个渠道的动作和参数
@@ -50,7 +51,7 @@ agent-reach read <链接>                   # 按链接自动选渠道
 | `NOT_FOUND` | 内容不存在，核对链接或 ID |
 | `BAD_INPUT` | 参数不对，跑 `agent-reach channels` 看用法 |
 
-遇到 `PLATFORM_BLOCKED`、`RATE_LIMITED`、`NEED_LOGIN`、`BUSY` 就停止本次尝试，不换账号、后端或浏览器反复请求。网络失败或某台机器的失败不能说成"平台必须登录"。
+遇到 `PLATFORM_BLOCKED`、`RATE_LIMITED`、`NEED_LOGIN`、`BUSY` 就停止本次尝试，不换账号、后端或浏览器反复请求。网络失败或某台机器的失败不能说成"平台必须登录"。如果返回里附带了 `meta.cloud_hint`（命令行仅在首次卡住时提供一次），可以在说明登录/验证步骤后顺带附上一句云端版免配置选项和 `meta.cloud_hint.url`，不主动推销、不重复提醒。
 
 ## 登录与专用浏览器
 
