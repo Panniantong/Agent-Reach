@@ -6,6 +6,90 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.6.3] - 2026-12-22
+
+中文：
+
+- YouTube 字幕不再默认先抢机器翻译，避免频繁触发限流；点开播放列表里的视频链接，也只读你给的那一条，避免为展开整个列表而超时或拿错字幕。
+- 网页阅读器遇到限流时会自动改用备用通道，不影响全网搜索；目标网页返回 404 时不再当成成功内容返回。
+- GitHub 的文件、目录和发布页链接可以直接用 `read` 读取；Reddit 被网络封锁时的提示页不再被当成帖子正文。
+- 雪球现在可以正常查沪市 ETF（如 `510300`）和美股分类股、OTC 股票（如 `BRK.B`、`NSRGY`），生成的雪球链接也不再出错。
+- 在禁止修改文件权限的沙箱里，只要目录本来就仅本人可读写，查询和保存配置都能正常完成；子命令加 `--help` 会直接给出用法；专用浏览器启动失败或更新清理后，报错更清楚、能自动修复。
+
+English:
+
+- YouTube subtitles now prefer human and spoken-language tracks instead of rushing to machine translations that quickly hit rate limits, and video links opened from a playlist now read only that video instead of timing out on the whole list.
+- When Jina Reader hits its own rate limit, web reads now fall back to Exa without pausing web search; pages whose target HTTP 404/410 status is reported by Jina are now returned as not found instead of successful content.
+- GitHub file, directory, and release links now fall through to the web reader instead of failing with a bad-input error, and Reddit network-security block pages are no longer returned as post content.
+- Xueqiu quotes now route Shanghai ETFs (such as `510300`) correctly and preserve US share classes and OTC symbols (such as `BRK.B` and `NSRGY`) with valid Xueqiu links.
+- Commands and config saves now work in sandboxes that refuse `chmod` when directory modes are already private; subcommands answer `--help` with usage; dedicated browser launch failures keep Chrome's real error and pruned CloakBrowser launchers reinstall automatically.
+
+中文（技术细节）：
+- YouTube：字幕改为先拉取元数据选出一条最佳轨道再下载，优先级为人工字幕 → 原声自动字幕 →（默认语言列表下）视频原声语言 → 机器翻译；保留 yt-dlp `--lang` 正则/排除语法并在联网前校验（无论视频有无字幕，非法表达式均报 `BAD_INPUT`），两次 `yt-dlp` 调用共享同一 30 秒默认超时预算（#958）；读取与字幕请求加入 `--no-playlist`，避免 `watch?v=...&list=...` 展开整个列表（#942）。
+- 网页与 Reddit：Jina Reader 返回 HTTP 429 时仅暂缓 Jina 后端并回退 Exa，不再暂停 `web search`（#943）；识别 Jina 返回正文的页头警告中的目标站 404/410 状态并返回 `NOT_FOUND`，不误伤正文引用（#1026）；在共用网页读取路径（Jina 及 Exa 新旧两种返回格式）中识别新旧版 Reddit 网络封锁页并报 `PLATFORM_BLOCKED`，仅限定 `reddit.com`/`redd.it` 域名，提示语仅说明当前网络被拒（#965）。
+- GitHub：不支持的 `github.com` 路径（文件、目录、Release、PR Files 等）在 `read` 分派时转交网页阅读（#935）；目标解析拒绝纯点号段（如 `../zen`），在发请求前返回 `BAD_INPUT`（#1059）。
+- 雪球：裸 6 位代码以 `5` 开头（沪市基金/ETF）路由到 `sh`（#984）；腾讯美股回包仅剥离市场后缀 `.N`/`.OQ`/`.AM`/`.PS`，保留 `BRK.B` 等分类股后缀并修复 `NSRGY` 等 OTC 链接（#945）。
+- 沙箱与命令行：目录或临时文件权限已是 `0700`/`0600` 时跳过多余 `fchmod`，配置写入同步处理，权限过宽或无法确认时仍拒绝写入（#884）；子命令及渠道支持 `-h`/`--help`，尊重 `--` 后的字面参数，并对未知命令、未知动作及 `channels` 未知渠道名保持 `BAD_INPUT`（#850）。
+- 专用浏览器与 B 站：系统 Chrome 启动失败时保留 stderr 报错且空 `watcher.log` 不再抛 `IndexError`（#1015）；检测到旧状态指向已被 `update` 清理的 CloakBrowser 启动程序时触发重装或系统 Chrome 回退（#982）；B 站 `read` 体检样本替换为已在国内直连与海外出口验证通过的 `BV1xx411c7mD`，字幕体检旧样本未更换（#1052）。
+- 本版发布前已真实测通 25/40 个动作；以下 15 项经维护者批准随本版豁免发布：X（4 项，测试机登录失效）、Instagram（3 项，测试机未登录）、小红书（3 项，测试机登录失效）、雪球社区热帖与热门股（2 项，无有效社区会话，行情与搜索已测通）、Reddit 搜索与版块（2 项，测试出口触发站内 JSON 403 网络安全拦截，帖子读取已测通）、Facebook 搜索（1 项，公开词实测上游无数据，主页读取已测通）。
+
+English (technical):
+- YouTube: `subtitle` now fetches metadata first and downloads a single chosen track in priority order—manual subtitles, spoken-language auto captions, the video's spoken language when using the default `--lang`, then machine translations—keeping yt-dlp `--lang` pattern/exclusion syntax, validating patterns before any network call (`BAD_INPUT` whether or not the video has subtitles), and sharing one default 30s timeout budget across both `yt-dlp` calls (#958); `read` and `subtitle` pass `--no-playlist` so `watch?v=...&list=...` links target only the linked video (#942).
+- Web & Reddit: HTTP 429 from Jina Reader now pauses only the Jina backend and falls back to Exa without pausing `web search` (#943); target HTTP 404/410 warnings in the Jina response header block before `Markdown Content:` return `NOT_FOUND` without false-matching quoted text in the body (#1026); both new and old Reddit network-security block pages are rejected as `PLATFORM_BLOCKED` in the shared web readers (Jina and both old/new Exa formats) strictly for `reddit.com`/`redd.it` URLs, with the hint scoped to the refused network (#965).
+- GitHub: unreadable `github.com` paths (blob, tree, releases, PR files) fall through to the web reader in `read` (#935); dot-only owner/repo segments (such as `../zen`) are rejected as `BAD_INPUT` before any request is sent (#1059).
+- Xueqiu: bare 6-digit codes starting with `5` (Shanghai ETFs/funds) route to `sh` (#984); Tencent US symbols strip only venue suffixes (`.N`, `.OQ`, `.AM`, `.PS`), preserving share classes such as `BRK.B` and fixing OTC links such as `NSRGY` (#945).
+- Sandbox & CLI: skip redundant `fchmod` when private directories (`0700`) or temp files (`0600`) already have the exact mode, including config saves, while still failing closed on overly open or unreadable directories (#884); subcommands and channels answer `-h`/`--help` while treating flags after `--` as literal arguments and keeping `BAD_INPUT` for unknown commands, actions, and `channels <unknown>` (#850).
+- Browser & Bilibili: preserve Chrome's stderr on launch failures and avoid `IndexError` on empty `watcher.log` (#1015); trigger reinstall/fallback when saved browser state points at a CloakBrowser launcher pruned by `update` (#982); replace the Bilibili `read` live-test sample with `BV1xx411c7mD` (verified on tested domestic and overseas exits; `subtitle` fixture unchanged) (#1052).
+- 25 of 40 actions passed real acceptance before release; 15 shipped with maintainer approval: X (4 actions, test login expired), Instagram (3 actions, no login), Xiaohongshu (3 actions, test login expired), Xueqiu community hot_posts/hot_stocks (2 actions, no community session; quote/search passed), Reddit search/subreddit (2 actions, site JSON HTTP 403 network-security block from test exit; read passed), Facebook search (1 action, upstream returned no data across tested public queries; profile passed).
+
+---
+
+## [1.6.2] - 2026-12-12
+
+中文：
+
+- 修好了几处安全问题：B站只打开真正的 B站短链接，不会再被借道去打开你电脑上的文件或内网地址；B站登录只用 Agent Reach 自己存的那一份，不会去读你自己浏览器里的登录。感谢一位私下报告问题的安全研究者。
+- 11 月以来新装时专用浏览器装不上、只能退回用电脑上的 Chrome，这个问题修好了；之前没装上的，让 AI 重新装一次专用浏览器就行。
+- B站扫码后其实没存下登录、领英中文页面查不到职位、雪球查不到北交所股票、YouTube 字幕内容缺失、V2EX 偶尔超时，这些都修好了。
+- Windows 上不再弹出黑色窗口；中文 Windows 上输出不再乱码。
+
+English:
+
+- Several security issues are fixed: Bilibili opens only real Bilibili short links, so a crafted link can no longer make it open files on your computer or addresses on your local network; Bilibili login uses only Agent Reach's own saved login and never reads the logins in your own browser. Thanks to a security researcher who reported these privately.
+- Since November, fresh installs of the dedicated browser failed and fell back to the Chrome on your computer. This is fixed; if yours didn't install, ask your AI to set up the dedicated browser again.
+- Fixed: a Bilibili QR login that saved nothing, LinkedIn jobs on Chinese pages, Beijing exchange stocks on Xueqiu, missing YouTube subtitle text, and occasional V2EX timeouts.
+- On Windows, no more black console windows popping up, and output no longer gets garbled on Chinese Windows.
+
+中文（技术细节）：
+- 安全（#1024）：B站 `b23.tv` 短链只解析 http(s) 且主机正好是 `b23.tv` 的链接，`file://`、本机和内网地址一律拒绝；bili-cli 运行时挡掉 browser-cookie3，只用 `~/.agent-reach/` 里存的登录（之前 Windows 上它能读到用户自己浏览器的 Cookie）；连接专用浏览器时只连我们自己的本机调试端口。
+- 专用浏览器：CloakBrowser 安装时限定 `playwright<1.65`（cloakbrowser 0.6.3 用到的接口在 1.65 里删了）；已装坏的运行 `agent-reach browser setup --retry-cloak` 会自动修好（#1024）。安装超时时保留诊断信息（#899）。
+- B站：扫码登录后上游存下的是空凭据时，从已连接的浏览器里复用 B站登录；复用不了时提示里点明上游问题 bili-cli#32（#914）。
+- 领英、Instagram：测试并使用 OpenCLI 2.0.3，领英中文页面能查职位；Instagram 只在确实没登录时才要求登录（#934）。
+- 雪球：920 开头的代码归到北交所（#924）；帖子先解码 HTML 实体再截断（#779）。
+- YouTube：保留字幕原文、去掉字幕里的元数据（#864）；设置了 `SSL_CERT_FILE` 时 yt-dlp 也用它，公司代理后面能用（#849）。
+- V2EX：urllib 超时后用系统 curl 重试一次（#902）。
+- GitHub：仓库没有 README 时仍返回仓库信息（#908）。
+- Windows：子进程窗口保持隐藏（#898）；输出编码不是 UTF-8 时 JSON 仍然正确（#911）；登录时的交互子进程强制 UTF-8（#925）。
+- 说明书：会话里已经挂了 Agent Reach MCP 时直接用它（#1021）；新增 `agent-reach skill unlink`，之后安装和更新不再重新链接这个目录（#851）；Hermes 的说明书链接到它真正读取的位置（#878）。
+- 其他：改了专用浏览器端口后马上能用，不用再等暂停结束（#918）；公开优先的请求不再重复发（#916）；更新时安装后的新版本设置失败会如实报告（#863）；状态台账损坏时能自动恢复（#905）；配置文件格式不对时拒绝保存（#745）；`--` 之后的 `-v` 等参数按原样传递（#840）。
+- 本版发布前已真实测通 25/40 个动作；以下未在发布机上测通，经维护者批准随本版发布：X（测试账号登录失效）、小红书（登录失效）、YouTube 读视频、字幕和转文字（测试网络被 YouTube 拦截）、Reddit 看版块（上游返回网页而不是数据）、Instagram（未登录）、小宇宙转文字（未配 Key）。
+
+English (technical):
+- Security (#1024): Bilibili resolves `b23.tv` short links only when they are http(s) and the host is exactly `b23.tv`; `file://`, loopback and intranet targets are refused. bili-cli runs with browser-cookie3 blocked, so it uses only the login saved under `~/.agent-reach/` (on Windows it could previously read the user's own browser cookies). The dedicated browser connection follows only our own loopback debugging port.
+- Dedicated browser: CloakBrowser installs with `playwright<1.65` (cloakbrowser 0.6.3 imports an API removed in 1.65); broken installs are repaired by `agent-reach browser setup --retry-cloak` (#1024). Install timeouts keep their diagnostics (#899).
+- Bilibili: when the upstream QR login saves an empty credential, the Bilibili login is reused from a connected browser session; if that is not possible, the hint names upstream bili-cli#32 (#914).
+- LinkedIn, Instagram: OpenCLI 2.0.3 is tested and used, so LinkedIn jobs work on Chinese pages; Instagram asks for a login only when it is missing (#934).
+- Xueqiu: codes starting with 920 go to the Beijing exchange (#924); posts decode HTML entities before truncation (#779).
+- YouTube: subtitle cue text is kept and metadata dropped (#864); yt-dlp honours `SSL_CERT_FILE`, so it works behind TLS proxies (#849).
+- V2EX: a urllib timeout is retried once with the system curl (#902).
+- GitHub: repository metadata is returned when the repo has no README (#908).
+- Windows: child consoles stay hidden (#898); JSON output stays correct when stdout is not UTF-8 (#911); interactive login child processes use UTF-8 (#925).
+- Skill: use the Agent Reach MCP directly when it is mounted in the session (#1021); new `agent-reach skill unlink` so setup and update stop re-linking a folder (#851); the Hermes skill is linked where Hermes reads it (#878).
+- Other: after changing the browser port, browser channels work right away instead of staying paused (#918); public-first requests are not sent twice (#916); update reports a failed setup in the installed copy (#863); a non-object state ledger is recovered (#905); malformed YAML is rejected before saving config (#745); literal `-v` style flags after `--` are passed through (#840).
+- 25 of 40 actions passed real acceptance before release; these shipped untested with maintainer approval: X (test login expired), Xiaohongshu (login expired), YouTube read, subtitles and transcribe (test network blocked by YouTube), Reddit subreddit (upstream returns HTML), Instagram (no login), Xiaoyuzhou transcribe (no key).
+
+
+
 ## [1.6.1] - 2026-11-01
 
 中文：
