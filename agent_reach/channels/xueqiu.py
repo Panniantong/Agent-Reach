@@ -157,6 +157,8 @@ def _xueqiu_symbol(market: str, code: str) -> str:
         return market.upper() + code
     if market == "hk":
         return code
+    if market == "jj":
+        return "F" + code
     return _TENCENT_US_VENUE_RE.sub("", code.upper())
 
 
