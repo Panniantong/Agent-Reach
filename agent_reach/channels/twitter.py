@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 """Twitter/X — OpenCLI in the Agent Reach browser (experimental)."""
 
+import re
+from urllib.parse import urlsplit
+
 from agent_reach.backends.opencli import opencli_call, opencli_items
-from agent_reach.runtime.result import UPSTREAM_BROKEN, ReachError
+from agent_reach.runtime.result import BAD_INPUT, UPSTREAM_BROKEN, ReachError
 from agent_reach.utils.url import host_matches
 
 from .base import Action, Channel, Param
@@ -87,5 +90,11 @@ class TwitterChannel(Channel):
         return _x(["tweets", username.lstrip("@"), "--limit", str(limit)], timeout)[:limit]
 
     def _opencli_thread(self, *, target: str, timeout: float) -> list:
-        tweet_id = str(target).rstrip("/").split("/")[-1].split("?")[0]
+        tweet_id = str(target).strip()
+        if not re.fullmatch(r"[0-9]+", tweet_id):
+            path = urlsplit(tweet_id).path if self.can_handle(tweet_id) else ""
+            match = re.search(r"/status/([0-9]+)(?:/|$)", path)
+            if not match:
+                raise ReachError(BAD_INPUT, "Expected a tweet ID or a Twitter/X status link")
+            tweet_id = match.group(1)
         return _x(["thread", tweet_id], timeout)
