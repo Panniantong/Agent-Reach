@@ -190,9 +190,11 @@ def _jina_target_status(body: str):
 
 
 def _parse_jina(url: str, body: str) -> dict:
-    title = re.search(r"^Title:\s*(.*)$", body, re.M)
-    published = re.search(r"^Published Time:\s*(.*)$", body, re.M)
-    content = body.split("Markdown Content:", 1)[1] if "Markdown Content:" in body else body
+    headers, marker, content = body.partition("Markdown Content:")
+    if not marker:
+        content = body
+    title = re.search(r"^Title:(.*)$", headers, re.M)
+    published = re.search(r"^Published Time:(.*)$", headers, re.M)
     return make_item(
         title=title.group(1).strip() if title else None,
         url=url,
