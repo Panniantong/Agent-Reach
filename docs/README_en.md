@@ -22,7 +22,17 @@
 </p>
 
 <p align="center">
-  <a href="#free-local-install">Free Local Install</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Cloud</a> · <a href="../README.md">中文</a>
+  <a href="#free-local-install">Free Local Install</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Cloud</a>
+</p>
+
+<p align="center" dir="ltr">
+  <a href="../README.md">简体中文</a> &ensp;
+  <strong>English</strong> &ensp;
+  <a href="README_ja.md">日本語</a> &ensp;
+  <a href="README_ko.md">한국어</a> &ensp;
+  <a href="README_es.md">Español</a> &ensp;
+  <a href="README_pt-BR.md">Português&nbsp;(Brasil)</a> &ensp;
+  <a href="README_ar.md">العربية</a>
 </p>
 
 <p align="center">
