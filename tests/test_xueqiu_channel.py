@@ -13,8 +13,10 @@ offline. Follow-up to #331 — extends dedicated channel coverage after rss
 
 import pytest
 
+from agent_reach.channels import xueqiu
 from agent_reach.channels.xueqiu import XueqiuChannel, _strip_html
 from agent_reach.runtime.dispatch import run_action
+from agent_reach.runtime.result import ReachError
 
 
 def test_quote_routes_bare_920_symbol_to_beijing_exchange(monkeypatch):
@@ -198,7 +200,43 @@ def test_strip_html_removes_tags_and_decodes_entities():
 
 
 
-# --- get_hot_posts: JSON-in-JSON unwrap, html strip, url build, bad data ---
+def test_hot_posts_use_the_current_homepage_feed(monkeypatch):
+    from agent_reach.runtime import session_reuse
+
+    preparation = []
+    monkeypatch.setattr(session_reuse, "prepare", preparation.append)
+
+    def evaluate(url, expression, *, timeout):
+        assert url == "https://www.xueqiu.com/"
+        assert "/statuses/hot/listV3.json?source=hot&page=1" in expression
+        return {"status": 200, "data": {"list": [None, {
+            "id": 21, "title": "热门帖子", "description": "<p>正文 &amp; 讨论</p>", "fav_count": 16,
+            "user": {"id": 35, "screen_name": "作者"},
+        }]}}
+
+    monkeypatch.setattr(xueqiu, "evaluate_page", evaluate)
+    items = XueqiuChannel()._xq_hot_posts(limit=1, timeout=5)
+
+    assert preparation == ["xueqiu"]
+    assert len(items) == 1
+    assert items[0]["url"] == "https://www.xueqiu.com/35/21"
+    assert items[0]["title"] == "热门帖子"
+    assert items[0]["text"] == "正文 & 讨论"
+    assert items[0]["raw"]["likes"] == 16
+
+
+@pytest.mark.parametrize("response, code", [
+    ({"status": 401}, "NEED_LOGIN"),
+    ({"status": 403}, "PLATFORM_BLOCKED"),
+    ({"status": 429}, "RATE_LIMITED"),
+    ({"status": 200, "challenge": True}, "PLATFORM_BLOCKED"),
+    ({"status": 200, "data": {"list": None}}, "UPSTREAM_BROKEN"),
+])
+def test_hot_posts_classify_homepage_errors(monkeypatch, response, code):
+    monkeypatch.setattr(xueqiu, "evaluate_page", lambda *a, **kw: response)
+    with pytest.raises(ReachError) as raised:
+        xueqiu._current_hot_posts(5)
+    assert raised.value.code == code
 
 
 
