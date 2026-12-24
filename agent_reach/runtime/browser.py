@@ -466,6 +466,19 @@ def is_running() -> bool:
         return s.connect_ex(("127.0.0.1", CDP_PORT)) == 0
 
 
+def _answers(timeout: float = 2.0) -> bool:
+    """True when the debugging port answers an HTTP CDP `/json/version` probe with JSON."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # loopback: never proxy
+    try:
+        with opener.open(f"{CDP_URL}/json/version", timeout=timeout) as resp:
+            if getattr(resp, "status", 200) != 200:
+                return False
+            data = json.loads(resp.read())
+            return isinstance(data, dict) and bool(data)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _detach_kwargs() -> dict:
     # Run from our own folder: `python -m` puts the cwd first on sys.path, so a stray
     # agent_reach/ folder where the user ran the command would shadow the installed package.
@@ -568,8 +581,27 @@ def _remaining_start_wait() -> float:
 
 def _close_for_restart() -> None:
     from .result import UPSTREAM_BROKEN, ReachError
-    if not stop() or not wait_for(lambda: not watcher_running(), 20.0, interval=0.1):
-        raise ReachError(UPSTREAM_BROKEN, "Could not close the owned browser safely; saved profile retained")
+
+    closed = stop()
+    watcher_gone = wait_for(lambda: not watcher_running(), 8.0, interval=0.1)
+    if closed and watcher_gone:
+        return
+    if not watcher_gone:
+        _kill_pids(_watcher_pids(), grace=2.0)
+        watcher_gone = wait_for(lambda: not watcher_running(), 2.0, interval=0.1)
+    if not closed and is_running():
+        closed = stop(timeout=2.0)
+    if closed and watcher_gone:
+        return
+    if is_running() and not _answers():
+        raise ReachError(
+            UPSTREAM_BROKEN,
+            f"The dedicated browser debugging port accepts connections without answering CDP; watcher log: {watcher_log_path()}",
+        )
+    raise ReachError(
+        UPSTREAM_BROKEN,
+        f"Could not close the owned browser safely; saved profile retained (watcher log: {watcher_log_path()})",
+    )
 
 
 def start(url: str = "about:blank") -> None:
@@ -591,10 +623,11 @@ def ensure_running(context: Optional[str] = None) -> None:
     from .result import NEED_SETUP, UPSTREAM_BROKEN, ReachError
     if is_running():
         _require_owned()  # a visible login window is used as-is, never closed for a query
-        own = dedicated_context()
-        if own and own != bound_context() and own in connected_contexts():
-            update_state(opencli_context=own)  # repair a record that points at another Chrome
-            context = own
+        if _answers():
+            own = dedicated_context()
+            if own and own != bound_context() and own in connected_contexts():
+                update_state(opencli_context=own)  # repair a record that points at another Chrome
+                context = own
     if context is None:
         context = bound_context()
         if not context:
@@ -607,8 +640,12 @@ def ensure_running(context: Optional[str] = None) -> None:
         return
     with off_the_clock():
         with start_lock():
-            if can_load_extension() and is_running() and not watcher_running():
-                stop()  # only a verified Reach-owned orphan may be replaced
+            if is_running():
+                _require_owned()
+                if not _answers():
+                    _close_for_restart()
+                elif can_load_extension() and not watcher_running():
+                    stop()  # only a verified Reach-owned orphan may be replaced
             if not is_running():
                 _launch("about:blank")
             if wait_for(ready, _remaining_start_wait()):
@@ -627,11 +664,15 @@ def ensure_running(context: Optional[str] = None) -> None:
 
 
 def stop(timeout: float = 10.0) -> bool:
-    """Close the dedicated browser: CDP Browser.close, then terminate. True if it is closed."""
+    """Close the dedicated browser: CDP Browser.close, then terminate/SIGKILL. True if it is closed."""
     if not is_running():
         return True
     _require_owned()
     from . import cdp
+
+    if not _answers():
+        _kill_pids(_profile_pids(), grace=min(2.0, timeout))
+        return wait_for(lambda: not is_running(), min(2.0, timeout), interval=0.2)
 
     save_session()
     info = cdp.call("SystemInfo.getProcessInfo") or {}
@@ -639,10 +680,9 @@ def stop(timeout: float = 10.0) -> bool:
     cdp.call("Browser.close")
     if wait_for(lambda: not is_running(), timeout, interval=0.2):
         return True
-    if pid:
-        with contextlib.suppress(OSError):
-            os.kill(int(pid), signal.SIGTERM)
-    return wait_for(lambda: not is_running(), 5.0, interval=0.2)
+    targets = ([int(pid)] if pid else []) + _profile_pids()
+    _kill_pids(targets, grace=2.0)
+    return wait_for(lambda: not is_running(), 3.0, interval=0.2)
 
 
 def open_url(url: str) -> None:
@@ -654,8 +694,62 @@ def open_url(url: str) -> None:
         pass
 
 
+def _alive_pids(pids: List[int]) -> List[int]:
+    alive: List[int] = []
+    for pid in pids:
+        try:
+            os.kill(pid, 0)
+            alive.append(pid)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            alive.append(pid)
+        except OSError:
+            continue
+    return alive
+
+
+def _kill_pids(pids: List[int], grace: float = 2.0) -> None:
+    """Send SIGTERM to `pids`, wait up to `grace` seconds for exit, then SIGKILL survivors."""
+    targets = list(dict.fromkeys(int(pid) for pid in pids if pid and int(pid) != os.getpid()))
+    if not targets:
+        return
+    if sys.platform == "win32":
+        for pid in targets:
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGTERM)
+        return
+    for pid in targets:
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
+    if not wait_for(lambda: not _alive_pids(targets), grace, interval=0.1):
+        sigkill = getattr(signal, "SIGKILL", signal.SIGTERM)
+        for pid in _alive_pids(targets):
+            with contextlib.suppress(OSError):
+                os.kill(pid, sigkill)
+
+
+def _watcher_pids() -> List[int]:
+    """PIDs of detached `agent_reach.runtime.browser_watcher` processes."""
+    if sys.platform == "win32":
+        return []
+    try:
+        out = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    pids: List[int] = []
+    for line in out.splitlines():
+        pid_str, _, cmd = line.strip().partition(" ")
+        if pid_str.isdigit() and int(pid_str) != os.getpid() and "agent_reach.runtime.browser_watcher" in cmd:
+            first = os.path.basename(cmd.split()[0]).lower()
+            if first in {"grep", "egrep", "fgrep", "rg", "ag", "pgrep", "pkill", "ps"}:
+                continue
+            pids.append(int(pid_str))
+    return pids
+
+
 def _profile_pids() -> List[int]:
-    """Processes started with our --user-data-dir (Chrome and its helpers)."""
+    """Processes started with our --user-data-dir (Chrome, Cloak, and helpers)."""
     if sys.platform == "win32":
         return []
     try:
@@ -663,11 +757,27 @@ def _profile_pids() -> List[int]:
     except (OSError, subprocess.TimeoutExpired):
         return []
     flag = f"--user-data-dir={profile_dir()}"
-    pids = []
+    configured = chrome_binary()
+    configured_name = os.path.basename(configured).lower() if configured else ""
+    non_browser = {"grep", "egrep", "fgrep", "rg", "ag", "pgrep", "pkill", "ps", "sh", "bash", "zsh", "dash", "fish"}
+    pids: List[int] = []
     for line in out.splitlines():
-        pid, _, cmd = line.strip().partition(" ")
-        if pid.isdigit() and int(pid) != os.getpid() and (flag + " " in cmd + " "):
-            pids.append(int(pid))
+        pid_str, _, cmd = line.strip().partition(" ")
+        if not (pid_str.isdigit() and int(pid_str) != os.getpid() and (flag + " " in cmd + " ")):
+            continue
+        exe_prefix = cmd.split(" --", 1)[0].strip()
+        first = os.path.basename(exe_prefix.split()[0]).lower() if exe_prefix else ""
+        if first in non_browser or first == "python" or first.startswith("python3"):
+            continue
+        exe_lower = exe_prefix.lower()
+        if (
+            "chrome" in exe_lower
+            or "chromium" in exe_lower
+            or "cloak" in exe_lower
+            or ".app/" in exe_lower
+            or (configured_name and configured_name in exe_lower)
+        ):
+            pids.append(int(pid_str))
     return pids
 
 
