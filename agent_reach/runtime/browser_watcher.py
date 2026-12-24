@@ -138,6 +138,11 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
                 return "browser closed"
             if bridge_proc is not None and bridge_proc.poll() is not None:
                 return "owned Bridge exited; browser closed with it"
+            if ctx is not None and browser.stop_requested():
+                browser.save_session()
+                ctx.close()
+                ctx = None
+                return "browser closed"
             browser.observe_activity()
             browser.save_session()
             used = max(began, browser.last_used() or 0.0)
@@ -145,8 +150,14 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
             if left <= 0:
                 with contextlib.suppress(Exception), browser.start_lock(wait=5.0):
                     used = max(began, browser.last_used() or 0.0)
-                    if used + idle <= time.time() and browser.stop():
-                        return "closed after idle"
+                    if used + idle <= time.time():
+                        if ctx is not None:
+                            # 由上下文所有者完成落盘，不能先用 CDP 关闭浏览器进程。
+                            ctx.close()
+                            ctx = None
+                            return "closed after idle"
+                        if browser.stop():
+                            return "closed after idle"
                 left = poll  # used again meanwhile, or close failed: check later
             pause = min(poll, left + 0.5)
             if ctx is not None:
