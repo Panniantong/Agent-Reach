@@ -84,6 +84,7 @@ def test_public_guidance_never_puts_secrets_in_process_arguments():
         "agent-reach configure xhs-cookies '",
         "agent-reach configure groq-key gsk_",
         "agent-reach configure openai-key sk-",
+        "agent-reach configure openrouter-key sk-or-",
         "agent-reach configure github-token gh",
         "agent-reach configure proxy http",
     )

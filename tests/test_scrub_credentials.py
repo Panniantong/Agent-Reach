@@ -2,7 +2,7 @@
 
 
 
-from agent_reach.utils.text import scrub_url_credentials
+from agent_reach.utils.text import scrub_secrets, scrub_url_credentials
 
 
 def test_scrubs_userinfo_and_sensitive_query_values():
@@ -45,6 +45,18 @@ def test_scrubs_bare_user_password_host_diagnostics():
 def test_leaves_non_secret_urls_and_plain_text_unchanged():
     raw = "See https://example.test/search?q=python&page=2 after timeout"
     assert scrub_url_credentials(raw) == raw
+
+
+def test_generic_sk_text_is_tightened_without_weakening_real_formats():
+    ordinary = "https://example.test/sk-hynix-results-2026"
+    assert scrub_secrets(ordinary) == ordinary
+    assert scrub_secrets("sk-" + "a" * 32) == "<redacted>"
+    for prefix in ("sk-proj-", "sk-svcacct-", "sk-admin-", "sk-ant-"):
+        assert scrub_secrets(prefix + "a" * 16) == "<redacted>"
+    for token in ("sk-or-v1-" + "a" * 16, "gsk_" + "a" * 16,
+                  "ghp_" + "a" * 16, "github_pat_" + "a" * 16,
+                  "xoxb-" + "a" * 16):
+        assert scrub_secrets(token) == "<redacted>"
 
 
 

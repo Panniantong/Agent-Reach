@@ -135,7 +135,7 @@ This table reflects the current open-source release.
 | Channel | Level | What it does | Needs |
 |---|---|---|---|
 | github | default | search repos, read a repo/README, read issues and PRs with comments | nothing |
-| youtube | default | video info, search, subtitles, speech-to-text | nothing; speech-to-text needs a Groq or OpenAI key |
+| youtube | default | video info, search, subtitles, speech-to-text | Only speech-to-text needs a key. `auto` uses Groq when its key is set, otherwise OpenAI. It does not switch providers after a failure. Select OpenRouter explicitly. |
 | web | default | web search, page reading (fallback) | nothing |
 | v2ex | default | V2EX (Chinese tech forum) — hot topics, nodes, topics with replies, users | nothing |
 | bilibili | default | Bilibili (Chinese video platform) — search, video info, trending, subtitles | nothing; subtitles need a login (QR scan) |
@@ -177,6 +177,34 @@ About logins: some platforms reuse the logins already on your computer. Want a s
 
 > ⚠️ The PyPI package named `agent-reach` is NOT this project. Don't install it from PyPI; use the GitHub URL in install.md.
 
+### YouTube speech-to-text providers
+
+The default `auto` mode uses Groq when its key is set, otherwise OpenAI. It does not switch providers after a failure. To use OpenRouter, add `--provider openrouter` every time. If OpenRouter fails, Agent Reach never switches to another provider.
+
+```text
+agent-reach youtube transcribe <youtube-url> --provider openrouter
+```
+
+Set the key in your own terminal. The first command below uses a hidden prompt. The second reads the key from a secret manager via `--stdin`. Never put a key in a command argument or chat.
+
+```text
+agent-reach configure openrouter-key
+secret-manager-command | agent-reach configure openrouter-key --stdin
+```
+
+The paid OpenRouter option defaults to `openai/whisper-large-v3`, an open-source model from OpenAI. The config field for the key is `openrouter_api_key`. In isolated environments you can also use the `OPENROUTER_API_KEY` environment variable. If the provider name is invalid or the key is missing, Agent Reach stops before downloading audio.
+
+Agent Reach downloads and converts the audio locally, then uploads it to OpenRouter. OpenAI does not host this model on OpenRouter. OpenRouter chooses DeepInfra, Together or Groq to process the audio. Logging, retention and training policies vary by provider. First review OpenRouter's [privacy settings](https://openrouter.ai/docs/guides/privacy/provider-logging) and [routing settings](https://openrouter.ai/docs/guides/routing/provider-selection) to see who can receive your audio.
+
+OpenRouter documents a 60-second processing limit per request for upstream providers. That's why Agent Reach splits audio longer than 10 minutes and sends the parts in order. **You may be charged for each request.** Each upload is limited to 24,000,000 bytes. The limits of 4 hours and 24 parts per recording still apply.
+
+[Troubleshooting OpenRouter transcription](troubleshooting.md#youtube-transcription-providers)
+
+- For `401`, re-enter the key. For `402`, check your credits and key limit. For `403`, check key permissions, model access and account policies.
+- For `400` or `413`, check that the link plays or pick a shorter video. You can also use `auto` with Groq or OpenAI. If the video has subtitles, run `agent-reach youtube subtitle <url>`.
+- For `429`, wait the seconds shown in the error hint, up to one hour. If no usable wait is given, wait one minute. Only this OpenRouter transcription pauses. Other providers and other YouTube actions keep working.
+- After a timeout or network error, check your connection and OpenRouter activity before retrying. The error warns that retrying may cause a duplicate charge, and long-audio errors name the failed part.
+
 ---
 
 ## After Install: Managing It
@@ -215,7 +243,7 @@ agent-reach read https://www.v2ex.com/t/123   # picks the channel from the link
 - **Logins stay on your machine — never uploaded, password managers never touched.** Login channels run in Agent Reach's own background browser (no pop-up windows, accessible only on this computer). The first time a site is used, that single site's login is copied over from Chrome while leaving your browser unchanged; when fresh sign-in is needed, a dedicated window opens for you to sign in yourself. The agent never logs in for you or asks for your password. Details: [session setup](../agent_reach/skill/references/sessions.md).
 - **Use a secondary account.** The reused login is usually your main account, and platforms may restrict accounts used for automation. To switch, just tell your agent.
 - **Prefer not to use your own accounts at all?** Use [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=security) — operated by the Agent Reach team, it never touches any of your platform accounts.
-- **Never paste keys into a chat**: run `agent-reach configure groq-key` in your own terminal to enter one.
+- **Never paste keys into a chat**: run `agent-reach configure groq-key` or `agent-reach configure openrouter-key` in your own terminal to enter one.
 
 ### 🗑️ Uninstall
 

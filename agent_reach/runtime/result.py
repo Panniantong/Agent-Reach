@@ -16,7 +16,7 @@ import subprocess
 import urllib.error
 from typing import Any, Optional
 
-from agent_reach.utils.text import scrub_url_credentials
+from agent_reach.utils.text import scrub_secrets
 
 SCHEMA_VERSION = 1
 
@@ -48,17 +48,19 @@ _MAX_MESSAGE_CHARS = 500
 
 
 class ReachError(Exception):
-    """A failure with a unified code; upstream messages and hints are passed through unchanged."""
+    """A failure with a unified code; messages and hints are redacted before use."""
 
-    def __init__(self, code: str, message: str, hint: Optional[str] = None):
-        super().__init__(message)
+    def __init__(self, code: str, message: str, hint: Optional[str] = None,
+                 *, retry_after_seconds: Optional[int] = None):
+        super().__init__(scrub_secrets(message))
         self.code = code
-        self.message = message
-        self.hint = hint
+        self.message = scrub_secrets(message)
+        self.hint = scrub_secrets(hint) if hint else hint
+        self.retry_after_seconds = retry_after_seconds
 
 
 def _clean(text: object) -> str:
-    return scrub_url_credentials(str(text)).strip()[:_MAX_MESSAGE_CHARS]
+    return scrub_secrets(str(text)).strip()[:_MAX_MESSAGE_CHARS]
 
 
 def classify(exc: BaseException) -> ReachError:
