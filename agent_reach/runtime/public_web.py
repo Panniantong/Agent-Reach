@@ -64,7 +64,8 @@ def attempt(channel: Channel, action: Action, params: dict, *, timeout: float) -
     else:
         return None
 
-    out = run_action(WebChannel(), web_action, web_params, timeout=timeout)
+    # The destination channel records the receipt, not this internal Web hop.
+    out = run_action(WebChannel(), web_action, web_params, timeout=timeout, _record_receipt=False)
     out["channel"], out["action"] = channel.name, action.name
     if out["ok"]:
         items = [item for item in out["items"] if _in_scope(str(item.get("url") or ""), action.public_web)]
