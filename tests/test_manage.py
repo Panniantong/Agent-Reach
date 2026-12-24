@@ -336,6 +336,42 @@ def test_upgrade_reinstalls_the_release_with_uv():
     assert cmd[:4] == ["uv", "tool", "install", "--force"] and cmd[-1].endswith("/v2.0.1.zip")
 
 
+@pytest.mark.parametrize("method", ["uv", "other"])
+@pytest.mark.parametrize("failure,code", [
+    ("timeout", "TIMEOUT"),
+    ("missing", "NEED_SETUP"),
+    ("denied", "UPSTREAM_BROKEN"),
+])
+def test_update_reports_uv_install_errors_as_json(env, monkeypatch, capsys, method, failure, code):
+    import subprocess
+
+    from agent_reach.runtime import cli
+
+    monkeypatch.setattr(manage, "update_check", lambda: {
+        "current": "2.0.0", "latest": "2.0.1", "update_available": True,
+    })
+    monkeypatch.setattr(manage, "install_method", lambda: method)
+    monkeypatch.setattr(tools, "resolve", lambda name: "/fake/uv")
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+        if failure == "missing":
+            raise FileNotFoundError(cmd[0])
+        raise PermissionError(cmd[0])
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert cli.main(["update"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is False
+    assert report["error"]["code"] == code
+    assert "uv" in report["error"]["message"]
+    assert len(calls) == 1
+    assert calls[0][:3] == ["/fake/uv", "tool", "install"]
+
+
 def test_update_from_a_non_uv_install_moves_itself_to_uv(env, monkeypatch, tmp_path):
     monkeypatch.setattr(manage, "update_check", lambda: {"current": "2.0.0", "latest": "2.0.1",
                                                          "update_available": True})
