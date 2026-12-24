@@ -25,6 +25,7 @@ import math
 import re
 import socket
 import subprocess
+import time
 from pathlib import Path
 from typing import List, Optional
 from urllib.parse import urlparse
@@ -41,6 +42,12 @@ MAX_CHUNKS = 24  # 4 hours at the standard 10-minute segment size
 MAX_TOTAL_CHUNK_BYTES = 96 * 1024 * 1024
 MAX_AUDIO_SECONDS = MAX_CHUNKS * CHUNK_SECONDS
 PROBE_TIMEOUT_SECONDS = 30
+#: Upload attempts per chunk for transient network/5xx failures (never HTTP 429;
+#: provider fallback handles explicit rate limits).
+CHUNK_MAX_ATTEMPTS = 3
+RETRY_BASE_SECONDS = 1.0
+RETRY_MAX_SECONDS = 10.0
+TRANSIENT_HTTP_STATUS = frozenset({408, 500, 502, 503, 504})
 
 PROVIDERS = {
     "groq": {
@@ -361,6 +368,24 @@ def _provider_key(provider: str, config: Config) -> Optional[str]:
     return val or None
 
 
+def _retry_delay(attempt: int, response=None) -> float:
+    """Backoff before retrying attempt `attempt` (0-based), honoring Retry-After."""
+    headers = getattr(response, "headers", None) or {}
+    retry_after = None
+    if hasattr(headers, "get"):
+        retry_after = headers.get("Retry-After") or headers.get("retry-after")
+    if isinstance(retry_after, str):
+        try:
+            return min(RETRY_MAX_SECONDS, max(0.0, float(retry_after.strip())))
+        except ValueError:
+            pass
+    return min(RETRY_MAX_SECONDS, RETRY_BASE_SECONDS * (2 ** attempt))
+
+
+def _network_error_text(provider: str, exc: Exception) -> str:
+    return f"{provider}: network error: {exc}"
+
+
 def transcribe_chunk(
     chunk: Path,
     provider: str,
@@ -368,7 +393,12 @@ def transcribe_chunk(
     config: Optional[Config] = None,
     timeout: int = 120,
 ) -> str:
-    """Transcribe one chunk via the named provider. Raises TranscribeError on failure."""
+    """Transcribe one chunk via the named provider. Raises TranscribeError on failure.
+
+    Connection errors, timeouts, and transient HTTP 408/5xx responses are retried
+    up to CHUNK_MAX_ATTEMPTS times with bounded backoff. HTTP 429 is not retried
+    here so `_transcribe_with_fallback` can move to the next provider immediately.
+    """
     if provider not in PROVIDERS:
         raise TranscribeError(f"unknown provider: {provider}")
     cfg = config or Config()
@@ -380,21 +410,30 @@ def transcribe_chunk(
         )
 
     info = PROVIDERS[provider]
-    with chunk.open("rb") as fh:
+    for attempt in range(CHUNK_MAX_ATTEMPTS):
         try:
-            resp = requests.post(
-                info["endpoint"],
-                headers={"Authorization": f"Bearer {key}"},
-                files={"file": (chunk.name, fh, "audio/m4a")},
-                data={"model": info["model"], "response_format": "text"},
-                timeout=timeout,
-            )
+            with chunk.open("rb") as fh:
+                resp = requests.post(
+                    info["endpoint"],
+                    headers={"Authorization": f"Bearer {key}"},
+                    files={"file": (chunk.name, fh, "audio/m4a")},
+                    data={"model": info["model"], "response_format": "text"},
+                    timeout=timeout,
+                )
+        except (requests.ConnectionError, requests.Timeout) as e:
+            if attempt + 1 >= CHUNK_MAX_ATTEMPTS:
+                raise TranscribeError(_network_error_text(provider, e)) from e
+            time.sleep(_retry_delay(attempt))
+            continue
         except requests.RequestException as e:
             raise TranscribeError(f"{provider}: network error: {e}") from e
 
-    if not resp.ok:
-        raise TranscribeError(f"{provider}: HTTP {resp.status_code}: {resp.text[:300]}")
-    return resp.text
+        if resp.ok:
+            return resp.text
+        if resp.status_code not in TRANSIENT_HTTP_STATUS or attempt + 1 >= CHUNK_MAX_ATTEMPTS:
+            raise TranscribeError(f"{provider}: HTTP {resp.status_code}: {resp.text[:300]}")
+        time.sleep(_retry_delay(attempt, resp))
+    raise TranscribeError(f"{provider}: transcription failed without a response")
 
 
 def _provider_order(provider: str) -> List[str]:
