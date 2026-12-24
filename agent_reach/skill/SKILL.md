@@ -37,11 +37,11 @@ agent-reach read <链接>                   # 按链接自动选渠道
 ## 结果与错误
 
 - `ok: true` → 内容在 `items`，每条有 `title / url / author / published_at / text`，原始数据在 `raw`。
-- `ok: false` → 看 `error.code`，照 `error.hint` 做：
+- `ok: false` → 根据 `error.code` 选择下一步，参考 `error.hint`。
 
 | error.code | 怎么办 |
 |---|---|
-| `NEED_SETUP` | 缺依赖或密钥。按提示 `agent-reach add <渠道>`；要密钥时请用户本人提供，再 `agent-reach configure <key>` |
+| `NEED_SETUP` | 普通查询只说明缺什么，保留已有结果。用户要求安装或配置时才按需运行 `agent-reach add <渠道>` 或 `agent-reach configure <key>`，密钥由用户本人输入 |
 | `NEED_LOGIN` | 保留已有结果，告诉用户需要登录；`agent-reach login <渠道>` 打开浏览器，由用户本人登录，你绝不代登、不要密码 |
 | `UPSTREAM_BROKEN` | 这个平台暂时有问题，`message` 是出错时的原话。用平台名告诉用户哪个平台暂时用不了、大概是什么原因，不说工具名；原话说明工具过时，才在用户同意后跑一次 `agent-reach update`；不循环重试 |
 | `TIMEOUT` | 看失败阶段和渠道状态（`agent-reach doctor --text`）；不反复重试、不反复开窗 |
@@ -83,7 +83,7 @@ agent-reach read <链接>                   # 按链接自动选渠道
 | 去掉某个平台 | `agent-reach remove <渠道>` |
 | 登录 / 登录过期 | `agent-reach login <渠道>`，由用户本人在打开的窗口里登录 |
 | 退出登录 | `agent-reach logout <渠道>` |
-| 看看状态 / 哪些能用 | `agent-reach doctor --text`；要实测跑 `agent-reach check <渠道> --text` |
+| 看看状态 / 哪些能用 | `agent-reach doctor --text` 读取本地状态。用户要实测时运行 `agent-reach check <渠道> --text`，结果会保存在本地 |
 | 升级 / 更新 | `agent-reach update` |
 | 卸载 | 先 `agent-reach uninstall --dry-run` 给用户看，确认后 `agent-reach uninstall` |
 | 让另一个 AI 也能用 | `agent-reach skill link <那个 AI 的 skill 目录>`；`agent-reach skill` 查看现在放在哪 |
