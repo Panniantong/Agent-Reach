@@ -236,7 +236,28 @@ def test_subtitle_downloads_only_the_chosen_track(monkeypatch):
     download = calls[-1]
     assert download[download.index("--sub-langs") + 1] == "en"
     assert "--write-subs" in download and "--write-auto-subs" not in download
-    assert (items[0]["title"], items[0]["text"], items[0]["raw"]) == ("Demo", "hello", {"lang": "en"})
+    assert (items[0]["title"], items[0]["text"], items[0]["raw"]) == ("Demo", "hello", {"lang": "en", "track": "manual"})
+
+
+@pytest.mark.parametrize(("lang", "expected"), [
+    ("ar", {"lang": "ar", "track": "auto"}),
+    ("en", {"lang": "en", "track": "machine-translated"}),
+])
+def test_subtitle_says_when_the_text_is_a_machine_translation(monkeypatch, lang, expected):
+    from agent_reach.channels import youtube
+
+    info = {"title": "Demo", "automatic_captions": {"ar": _track(), "en": _track(translated=True)}}
+
+    def fake_run(args, timeout, cwd=None):
+        if "-J" in args:
+            return json.dumps(info)
+        Path(cwd, "x.vtt").write_text("WEBVTT\n\n00:00.000 --> 00:01.000\nhello\n", encoding="utf-8")
+        return ""
+
+    monkeypatch.setattr(youtube, "_run_ytdlp", fake_run)
+    items = YouTubeChannel()._ytdlp_subtitle(target="H0OuQdDeIJ4", lang=lang, timeout=30)
+
+    assert items[0]["raw"] == expected
 
 
 def test_subtitle_without_wanted_track_is_not_found_and_skips_download(monkeypatch):
