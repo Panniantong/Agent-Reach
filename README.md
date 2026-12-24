@@ -22,7 +22,17 @@
 </p>
 
 <p align="center">
-  <a href="#免费本地安装">免费本地安装</a> · <a href="https://agent-reach.ai/?lang=zh&amp;utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">云端版</a> · <a href="docs/README_en.md">English</a>
+  <a href="#免费本地安装">免费本地安装</a> · <a href="https://agent-reach.ai/?lang=zh&amp;utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">云端版</a>
+</p>
+
+<p align="center" dir="ltr">
+  <strong>简体中文</strong> &ensp;
+  <a href="docs/README_en.md">English</a> &ensp;
+  <a href="docs/README_ja.md">日本語</a> &ensp;
+  <a href="docs/README_ko.md">한국어</a> &ensp;
+  <a href="docs/README_es.md">Español</a> &ensp;
+  <a href="docs/README_pt-BR.md">Português&nbsp;(Brasil)</a> &ensp;
+  <a href="docs/README_ar.md">العربية</a>
 </p>
 
 <p align="center">
