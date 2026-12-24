@@ -32,7 +32,8 @@
   <a href="README_ko.md">한국어</a> &ensp;
   <a href="README_es.md">Español</a> &ensp;
   <a href="README_pt-BR.md">Português&nbsp;(Brasil)</a> &ensp;
-  <a href="README_ar.md">العربية</a>
+  <a href="README_ar.md">العربية</a> &ensp;
+  <a href="README_tr.md">Türkçe</a>
 </p>
 
 <p align="center">
