@@ -14,9 +14,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from agent_reach.channels import web
 from agent_reach.channels.web import _UA, WebChannel
 from agent_reach.runtime.dispatch import run_action
-from agent_reach.runtime.result import BAD_INPUT, NOT_FOUND, RATE_LIMITED, UPSTREAM_BROKEN
+from agent_reach.runtime.result import (
+    BAD_INPUT,
+    NOT_FOUND,
+    RATE_LIMITED,
+    UPSTREAM_BROKEN,
+    make_item,
+)
 
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
@@ -112,6 +119,60 @@ def test_web_missing_query_is_rejected_without_calling_exa():
         out = run_action(WebChannel(), "search", {})
     assert out["error"]["code"] == BAD_INPUT
     request.assert_not_called()
+
+
+@pytest.mark.parametrize("args", [["read"], ["web", "read"]])
+def test_wechat_links_read_the_article_body_in_the_browser(monkeypatch, capsys, args):
+    from agent_reach.runtime import cli
+
+    monkeypatch.setattr(web.browser, "ensure_running", MagicMock())
+    read_page = MagicMock(return_value={"title": "Article", "text": "正文\n\n第二段", "author": "公众号"})
+    monkeypatch.setattr(web, "evaluate_page", read_page)
+    fallback = MagicMock()
+    monkeypatch.setattr(WebChannel, "_jina_read", fallback)
+    url = "https://mp.weixin.qq.com/s/test-article"
+
+    assert cli.main([*args, url]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["backend"] == "browser"
+    assert payload["items"][0]["text"] == "正文\n\n第二段"
+    assert payload["items"][0]["author"] == "公众号"
+    read_page.assert_called_once()
+    assert read_page.call_args.args[0] == url
+    fallback.assert_not_called()
+
+
+def test_wechat_verification_stops_without_returning_a_page_or_retrying(monkeypatch):
+    monkeypatch.setattr(web.browser, "ensure_running", MagicMock())
+    read_page = MagicMock(return_value={"verification": True})
+    monkeypatch.setattr(web, "evaluate_page", read_page)
+    fallback = MagicMock()
+    monkeypatch.setattr(WebChannel, "_jina_read", fallback)
+
+    out = run_action(WebChannel(), "read", {"target": "https://mp.weixin.qq.com/s/test"})
+
+    assert out["error"]["code"] == "PLATFORM_BLOCKED"
+    assert not out["items"]
+    fallback.assert_not_called()
+
+
+def test_explicit_jina_read_rejects_wechat_verification_body(monkeypatch):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.read.return_value = "Title: Weixin\nMarkdown Content:\n## 环境异常\n\n当前环境异常，完成验证后即可继续访问。".encode()
+    monkeypatch.setattr(web.urllib.request, "urlopen", MagicMock(return_value=response))
+    out = run_action(WebChannel(), "read", {"target": "https://mp.weixin.qq.com/s/test"}, only_backend="jina")
+    assert out["error"]["code"] == "PLATFORM_BLOCKED"
+
+
+def test_regular_web_read_does_not_start_a_browser(monkeypatch):
+    mocked_browser = MagicMock()
+    monkeypatch.setattr(web.browser, "ensure_running", mocked_browser)
+    reader = MagicMock(return_value=[make_item(text="Ordinary page")])
+    monkeypatch.setattr(WebChannel, "_jina_read", reader)
+    out = run_action(WebChannel(), "read", {"target": "https://example.com/"})
+    assert out["ok"] and out["backend"] == "jina"
+    mocked_browser.assert_not_called()
 
 
 def _resp(body=b"# Example\nfull text\n"):

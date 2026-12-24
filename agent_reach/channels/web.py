@@ -11,7 +11,10 @@ import re
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
+from agent_reach.backends.browser_page import evaluate_page
+from agent_reach.runtime import browser
 from agent_reach.runtime.result import (
     BAD_INPUT,
     NOT_FOUND,
@@ -32,6 +35,21 @@ _ANTIBOT_SCAN_BYTES = 4096
 _EXA_MCP = "https://mcp.exa.ai/mcp"
 _JINA_TARGET_STATUS_RE = re.compile(r"^Warning: Target URL returned error (\d{3})\b", re.M)
 _EXA_HEADER_RE = re.compile(r"^(Title|URL|Published|Author):\s*(.*)$")
+_WECHAT_VERIFY_RE = re.compile(r"^(?:#{1,6}\s*)?环境异常\s+当前环境异常，完成验证后即可继续访问")
+_WECHAT_ARTICLE = """(() => {
+    if (document.readyState === 'loading') return null;
+    const text = document.querySelector('#js_content')?.innerText?.trim();
+    const title = document.querySelector('#activity-name')?.innerText?.trim();
+    if (text && title) {
+        return {text, title, author: document.querySelector('#js_name')?.innerText?.trim(),
+            publishedAt: document.querySelector('#publish_time')?.innerText?.trim()};
+    }
+    const body = (document.body?.innerText || '').trim();
+    if (location.pathname === '/mp/wappoc_appmsgcaptcha' ||
+        /当前环境异常，完成验证后即可继续访问|请完成安全验证/.test(body)) return {verification: true};
+    if (/此内容已被发布者删除|此内容已被删除|该内容已删除|该链接已过期/.test(body)) return {unavailable: true};
+    return null;
+})()"""
 _EXA_LIMIT_RE = re.compile(
     r"\b429\b|rate[ _-]?limit|too many requests|\bquota\b|"
     r"(?:usage|request|daily|monthly|free)[ _-]+limit|"
@@ -116,6 +134,29 @@ def _public_url(target: str) -> str:
         return normalize_public_http_url(target)
     except ValueError:
         raise ReachError(BAD_INPUT, "target must be a public http(s) URL") from None
+
+
+def _wechat_article_url(target: str) -> str | None:
+    try:
+        url = urlsplit(normalize_public_http_url(target))
+    except ValueError:
+        return None
+    if (url.hostname != "mp.weixin.qq.com" or url.port not in (None, 443)
+            or not (url.path == "/s" or url.path.startswith("/s/"))):
+        return None
+    return url._replace(scheme="https", netloc="mp.weixin.qq.com", fragment="").geturl()
+
+
+def _wechat_verification() -> ReachError:
+    return ReachError(
+        PLATFORM_BLOCKED, "WeChat returned a verification page instead of the article",
+        hint="Complete verification on the official article page in the Agent Reach browser, then retry.",
+    )
+
+
+def _reject_wechat_verification(url: str, text: str) -> None:
+    if _wechat_article_url(url) and _WECHAT_VERIFY_RE.match(text.strip()):
+        raise _wechat_verification()
 
 
 def _exa_call(tool: str, arguments: dict, timeout: float) -> str:
@@ -219,15 +260,20 @@ class WebChannel(Channel):
         ),
         Action(
             "read",
-            "Read a web page as clean text",
+            "Read a web page as clean text; public WeChat articles use the dedicated browser first",
             (Param("target", "page URL"),),
-            (("jina", "_jina_read"), ("exa", "_exa_read")),
+            (("browser", "_wechat_read"), ("jina", "_jina_read"), ("exa", "_exa_read")),
             live_test={"target": "https://example.com"},
         ),
     )
 
     def can_handle(self, url: str) -> bool:
         return True  # Fallback — handles any URL
+
+    def backends_for(self, action: Action, params: dict) -> tuple[tuple[str, str], ...]:
+        if action.name == "read" and not _wechat_article_url(params["target"]):
+            return tuple(backend for backend in action.backends if backend[0] != "browser")
+        return action.backends
 
     def read(self, url: str, timeout: float = 30) -> str:
         """通过 Jina Reader 读取网页，返回 Markdown 全文。"""
@@ -249,7 +295,9 @@ class WebChannel(Channel):
                 "请改用站点专用工具或浏览器读取"
             )
         text = body.decode("utf-8")
-        _reject_reddit_block(url, _parse_jina(url, text)["text"] or "")
+        content = _parse_jina(url, text)["text"] or ""
+        _reject_reddit_block(url, content)
+        _reject_wechat_verification(url, content)
         return text
 
     # ── unified entry backends ──
@@ -270,11 +318,28 @@ class WebChannel(Channel):
         if items:
             items[0]["url"] = items[0]["url"] or url
             _reject_reddit_block(url, items[0].get("text") or "")
+            _reject_wechat_verification(url, items[0].get("text") or "")
             return items[:1]
         if not text.strip():
             raise ReachError(UPSTREAM_BROKEN, "Exa returned no content")
         _reject_reddit_block(url, _exa_body(text))
+        _reject_wechat_verification(url, _exa_body(text))
         return [make_item(url=url, text=text.strip())]
+
+    def _wechat_read(self, *, target: str, timeout: float) -> list:
+        url = _wechat_article_url(target)
+        if url is None:
+            raise ReachError(BAD_INPUT, "Expected a public mp.weixin.qq.com article URL")
+        browser.ensure_running()
+        result = evaluate_page(url, _WECHAT_ARTICLE, timeout=timeout)
+        if result.get("verification"):
+            raise _wechat_verification()
+        if result.get("unavailable"):
+            raise ReachError(NOT_FOUND, "WeChat says this article is unavailable")
+        if not result.get("title") or not result.get("text"):
+            raise ReachError(UPSTREAM_BROKEN, "No article body in the WeChat page")
+        return [make_item(title=result["title"], url=url, text=result["text"],
+                          author=result.get("author"), published_at=result.get("publishedAt"))]
 
     def _jina_read(self, *, target: str, timeout: float) -> list:
         url = _public_url(target)

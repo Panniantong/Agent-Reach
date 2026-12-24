@@ -92,6 +92,10 @@ class Channel(ABC):
     def validate_params(self, action: str, params: dict) -> None:
         """Reject site-specific invalid input before installation or session setup."""
 
+    def backends_for(self, action: Action, params: dict) -> Tuple[Tuple[str, str], ...]:
+        """Return the ordered backends applicable to the validated input."""
+        return action.backends
+
     def on_add(self) -> None:
         """Extra setup after tools are installed (e.g. register an MCP server)."""
 
