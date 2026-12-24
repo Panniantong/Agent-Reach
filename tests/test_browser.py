@@ -288,3 +288,13 @@ def test_restore_failure_preserves_the_original_snapshot(home, monkeypatch):
     with pytest.raises(ReachError,match='retained'):
         browser.restore_session()
     assert path.read_text()==original
+
+
+@pytest.mark.parametrize("raw_json", ["null", "[]", '["unexpected"]', "42", "true", '"unexpected"'])
+def test_non_object_state_file_is_read_as_empty(home, raw_json):
+    browser.browser_root().mkdir(parents=True)
+    browser._state_path().write_text(raw_json, encoding="utf-8")
+    assert browser.bound_context() is None
+    assert browser.status()["backend"] is None
+    browser.update_state(headless=True)
+    assert browser._load_state() == {"headless": True}
