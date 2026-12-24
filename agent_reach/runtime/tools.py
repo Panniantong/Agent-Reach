@@ -231,6 +231,8 @@ def _command_version(exe: Optional[str]) -> Optional[str]:
         out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         return None
+    if out.returncode != 0:
+        return None
     m = re.search(r"\d+\.\d+\.\d+", out.stdout + out.stderr)
     return m.group(0) if m else None
 
