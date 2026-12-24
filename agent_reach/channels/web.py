@@ -50,6 +50,27 @@ _WECHAT_ARTICLE = """(() => {
     if (/此内容已被发布者删除|此内容已被删除|该内容已删除|该链接已过期/.test(body)) return {unavailable: true};
     return null;
 })()"""
+_ZHIHU_VERIFY_TITLE = re.compile(r"^(?:#{1,6}\s*)?安全验证\s*[-–]\s*知乎\s*(?:$|\n)")
+_ZHIHU_VERIFY_IMAGE = re.compile(r"^!\[[^\]\n]*\]\(https://www\.zhihu\.com/account/unhuman(?:[?/#)]|$)")
+_ZHIHU_VERIFICATION_URLS = (
+    "https://www.zhihu.com/account/unhuman",
+    "https://www.zhihu.com/signin",
+    "https://zhuanlan.zhihu.com/account/unhuman",
+)
+_ZHIHU_ARTICLE = """(() => {
+    if (document.readyState === 'loading') return null;
+    const text = document.querySelector('.Post-RichText, .Post-RichTextContainer, article .RichText.ztext')
+        ?.innerText?.trim();
+    const title = document.querySelector('h1.Post-Title, article h1')?.innerText?.trim();
+    if (text && title) {
+        const time = document.querySelector('article time, .Post time');
+        return {text, title, author: document.querySelector('.Post-Author .UserLink-link, .AuthorInfo-name')
+            ?.innerText?.trim(), publishedAt: time?.dateTime};
+    }
+    if (/^安全验证\\s*[-–]\\s*知乎/.test(document.title)) return {verification: true};
+    if (/^知乎 - 404|^404 - 知乎/.test(document.title)) return {unavailable: true};
+    return null;
+})()"""
 _EXA_LIMIT_RE = re.compile(
     r"\b429\b|rate[ _-]?limit|too many requests|\bquota\b|"
     r"(?:usage|request|daily|monthly|free)[ _-]+limit|"
@@ -136,27 +157,43 @@ def _public_url(target: str) -> str:
         raise ReachError(BAD_INPUT, "target must be a public http(s) URL") from None
 
 
-def _wechat_article_url(target: str) -> str | None:
+def _article_target(target: str) -> tuple[str, str] | None:
+    """Recognize supported public articles and return their platform and HTTPS URL."""
     try:
         url = urlsplit(normalize_public_http_url(target))
     except ValueError:
         return None
-    if (url.hostname != "mp.weixin.qq.com" or url.port not in (None, 443)
-            or not (url.path == "/s" or url.path.startswith("/s/"))):
+    if url.port not in (None, 443):
         return None
-    return url._replace(scheme="https", netloc="mp.weixin.qq.com", fragment="").geturl()
+    if url.hostname == "mp.weixin.qq.com" and (url.path == "/s" or url.path.startswith("/s/")):
+        return "WeChat", url._replace(scheme="https", netloc="mp.weixin.qq.com", fragment="").geturl()
+    if url.hostname == "zhuanlan.zhihu.com" and re.fullmatch(r"/p/[0-9]+/?", url.path):
+        return "Zhihu", url._replace(scheme="https", netloc="zhuanlan.zhihu.com", fragment="").geturl()
+    if url.hostname == "www.zhihu.com":
+        mirror = re.fullmatch(r"/tardis/zm/art/([0-9]+)/?", url.path)
+        if mirror:
+            return "Zhihu", f"https://zhuanlan.zhihu.com/p/{mirror[1]}"
+    return None
 
 
-def _wechat_verification() -> ReachError:
+def _article_verification(platform: str) -> ReachError:
     return ReachError(
-        PLATFORM_BLOCKED, "WeChat returned a verification page instead of the article",
+        PLATFORM_BLOCKED, f"{platform} returned a verification page instead of the article",
         hint="Complete verification on the official article page in the Agent Reach browser, then retry.",
     )
 
 
-def _reject_wechat_verification(url: str, text: str) -> None:
-    if _wechat_article_url(url) and _WECHAT_VERIFY_RE.match(text.strip()):
-        raise _wechat_verification()
+def _reject_article_verification(url: str, text: str, title: str = "") -> None:
+    article = _article_target(url)
+    if article is None:
+        return
+    platform, _ = article
+    text = text.lstrip()
+    if platform == "WeChat" and _WECHAT_VERIFY_RE.match(text):
+        raise _article_verification(platform)
+    if platform == "Zhihu" and (_ZHIHU_VERIFY_TITLE.match(title.strip()) or _ZHIHU_VERIFY_TITLE.match(text)
+                                or _ZHIHU_VERIFY_IMAGE.match(text)):
+        raise _article_verification(platform)
 
 
 def _exa_call(tool: str, arguments: dict, timeout: float) -> str:
@@ -260,9 +297,9 @@ class WebChannel(Channel):
         ),
         Action(
             "read",
-            "Read a web page as clean text; public WeChat articles use the dedicated browser first",
+            "Read a web page as clean text; public WeChat and Zhihu articles use the dedicated browser first",
             (Param("target", "page URL"),),
-            (("browser", "_wechat_read"), ("jina", "_jina_read"), ("exa", "_exa_read")),
+            (("browser", "_browser_article_read"), ("jina", "_jina_read"), ("exa", "_exa_read")),
             live_test={"target": "https://example.com"},
         ),
     )
@@ -271,7 +308,7 @@ class WebChannel(Channel):
         return True  # Fallback — handles any URL
 
     def backends_for(self, action: Action, params: dict) -> tuple[tuple[str, str], ...]:
-        if action.name == "read" and not _wechat_article_url(params["target"]):
+        if action.name == "read" and not _article_target(params["target"]):
             return tuple(backend for backend in action.backends if backend[0] != "browser")
         return action.backends
 
@@ -295,9 +332,10 @@ class WebChannel(Channel):
                 "请改用站点专用工具或浏览器读取"
             )
         text = body.decode("utf-8")
-        content = _parse_jina(url, text)["text"] or ""
+        item = _parse_jina(url, text)
+        content = item["text"] or ""
         _reject_reddit_block(url, content)
-        _reject_wechat_verification(url, content)
+        _reject_article_verification(url, content, item["title"] or "")
         return text
 
     # ── unified entry backends ──
@@ -318,26 +356,31 @@ class WebChannel(Channel):
         if items:
             items[0]["url"] = items[0]["url"] or url
             _reject_reddit_block(url, items[0].get("text") or "")
-            _reject_wechat_verification(url, items[0].get("text") or "")
+            _reject_article_verification(url, items[0].get("text") or "", items[0].get("title") or "")
             return items[:1]
         if not text.strip():
             raise ReachError(UPSTREAM_BROKEN, "Exa returned no content")
-        _reject_reddit_block(url, _exa_body(text))
-        _reject_wechat_verification(url, _exa_body(text))
+        content = _exa_body(text)
+        _reject_reddit_block(url, content)
+        _reject_article_verification(url, content, text.lstrip().splitlines()[0])
         return [make_item(url=url, text=text.strip())]
 
-    def _wechat_read(self, *, target: str, timeout: float) -> list:
-        url = _wechat_article_url(target)
-        if url is None:
-            raise ReachError(BAD_INPUT, "Expected a public mp.weixin.qq.com article URL")
+    def _browser_article_read(self, *, target: str, timeout: float) -> list:
+        article = _article_target(target)
+        if article is None:
+            raise ReachError(BAD_INPUT, "Expected a public WeChat or Zhihu article URL")
+        platform, url = article
         browser.ensure_running()
-        result = evaluate_page(url, _WECHAT_ARTICLE, timeout=timeout)
+        if platform == "Zhihu":
+            result = evaluate_page(url, _ZHIHU_ARTICLE, timeout=timeout, verification_urls=_ZHIHU_VERIFICATION_URLS)
+        else:
+            result = evaluate_page(url, _WECHAT_ARTICLE, timeout=timeout)
         if result.get("verification"):
-            raise _wechat_verification()
+            raise _article_verification(platform)
         if result.get("unavailable"):
-            raise ReachError(NOT_FOUND, "WeChat says this article is unavailable")
+            raise ReachError(NOT_FOUND, f"{platform} says this article is unavailable")
         if not result.get("title") or not result.get("text"):
-            raise ReachError(UPSTREAM_BROKEN, "No article body in the WeChat page")
+            raise ReachError(UPSTREAM_BROKEN, f"No article body in the {platform} page")
         return [make_item(title=result["title"], url=url, text=result["text"],
                           author=result.get("author"), published_at=result.get("publishedAt"))]
 

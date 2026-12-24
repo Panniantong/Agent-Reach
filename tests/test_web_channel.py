@@ -175,6 +175,54 @@ def test_regular_web_read_does_not_start_a_browser(monkeypatch):
     mocked_browser.assert_not_called()
 
 
+@pytest.mark.parametrize("argv, url", [
+    (["read"], "https://zhuanlan.zhihu.com/p/123"),
+    (["web", "read"], "https://www.zhihu.com/tardis/zm/art/123"),
+])
+def test_zhihu_columns_use_the_dedicated_browser(monkeypatch, capsys, argv, url):
+    from agent_reach.runtime import cli
+
+    monkeypatch.setattr(web.browser, "ensure_running", MagicMock())
+    read_page = MagicMock(return_value={"title": "知乎专栏", "text": "第一段\n\n第二段"})
+    monkeypatch.setattr(web, "evaluate_page", read_page)
+
+    assert cli.main([*argv, url]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["backend"] == "browser"
+    assert payload["items"][0]["text"] == "第一段\n\n第二段"
+    assert payload["items"][0]["url"] == "https://zhuanlan.zhihu.com/p/123"
+    read_page.assert_called_once()
+    assert "https://www.zhihu.com/account/unhuman" in read_page.call_args.kwargs["verification_urls"]
+
+
+def test_zhihu_browser_verification_stops_without_trying_remote_readers(monkeypatch):
+    monkeypatch.setattr(web.browser, "ensure_running", MagicMock())
+    monkeypatch.setattr(web, "evaluate_page", MagicMock(return_value={"verification": True}))
+    jina, exa = MagicMock(), MagicMock()
+    monkeypatch.setattr(WebChannel, "_jina_read", jina)
+    monkeypatch.setattr(WebChannel, "_exa_read", exa)
+
+    out = run_action(WebChannel(), "read", {"target": "https://zhuanlan.zhihu.com/p/123"})
+
+    assert out["error"]["code"] == "PLATFORM_BLOCKED"
+    assert not out["items"]
+    jina.assert_not_called()
+    exa.assert_not_called()
+
+
+def test_zhihu_remote_verification_page_is_not_an_article(monkeypatch):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.read.return_value = (
+        "Title: 安全验证 - 知乎\nMarkdown Content:\n"
+        "![Image 1](https://www.zhihu.com/account/unhuman?type=example)"
+    ).encode()
+    monkeypatch.setattr(web.urllib.request, "urlopen", MagicMock(return_value=response))
+    out = run_action(WebChannel(), "read", {"target": "https://zhuanlan.zhihu.com/p/123"}, only_backend="jina")
+    assert out["error"]["code"] == "PLATFORM_BLOCKED"
+    assert not out["items"]
+
+
 def _resp(body=b"# Example\nfull text\n"):
     """A urlopen() return value usable as a context manager."""
     cm = MagicMock()

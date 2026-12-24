@@ -8,7 +8,7 @@ from agent_reach.runtime import browser, cdp
 from agent_reach.runtime.result import TIMEOUT, UPSTREAM_BROKEN, ReachError
 
 
-def evaluate_page(url: str, expression: str, *, timeout: float) -> dict:
+def evaluate_page(url: str, expression: str, *, timeout: float, verification_urls: tuple[str, ...] = ()) -> dict:
     """Evaluate a fixed reader on the requested HTTPS origin and close its tab."""
     browser._require_owned()
     browser.touch()
@@ -18,6 +18,9 @@ def evaluate_page(url: str, expression: str, *, timeout: float) -> dict:
     if not target_id:
         raise ReachError(UPSTREAM_BROKEN, "Could not open a tab in the dedicated browser")
     guarded = f"location.origin === {json.dumps(origin)} ? ({expression}) : null"
+    if verification_urls:
+        guarded = (f"{json.dumps(verification_urls)}.includes(location.origin + location.pathname) "
+                   f"? {{verification: true}} : ({guarded})")
     deadline = time.monotonic() + timeout
     try:
         while time.monotonic() < deadline:
