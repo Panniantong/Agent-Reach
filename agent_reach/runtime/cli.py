@@ -196,9 +196,18 @@ def _cmd_read(args: Sequence[str]) -> int:
     readers = [ch for ch in unified_channels() if find_action(ch, "read")]
     specific = [ch for ch in readers if ch.name != "web"]
     target = next((ch for ch in specific if ch.can_handle(ns.url)), None)
-    if target is not None and target.name == "reddit" and ns.backend in ("jina", "exa"):
-        target = next((ch for ch in readers if ch.name == "web"), None) or target
-    target = target or next((ch for ch in readers if ch.name == "web"), None)
+    web = next((ch for ch in readers if ch.name == "web"), None)
+    if target is not None and ns.backend and ns.backend != "public-web":
+        # An explicit web reader backend (jina/exa) on a URL owned by another
+        # channel uses the Web channel instead, e.g. a public Reddit or LinkedIn
+        # page, rather than failing with "no backend named".
+        target_read = find_action(target, "read")
+        web_read = find_action(web, "read") if web else None
+        own = [label for label, _ in target_read.backends] if target_read else []
+        web_labels = [label for label, _ in web_read.backends] if web_read else []
+        if ns.backend not in own and ns.backend in web_labels:
+            target = web
+    target = target or web
     if target is None:
         return _bad_input(None, "read", "no channel can read this URL")
     return _emit(run_action(target, "read", {"target": ns.url}, timeout=ns.timeout, only_backend=ns.backend))
