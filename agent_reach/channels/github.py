@@ -28,6 +28,8 @@ _TARGET_RE = re.compile(
     r"(?:/(?:issues|pull)/(\d+))?/?(?:[?#].*)?$"
 )
 _README_MAX_CHARS = 50_000
+_COMMENTS_PER_PAGE = 100
+_MAX_COMMENT_PAGES = 10
 
 _GH_READ_ONLY_ENV = {
     # gh 2.92 creates ~/.local/state/gh/device-id even for `--version` unless
@@ -170,10 +172,39 @@ class GitHubChannel(Channel):
                 readme_text = None
             return [_repo_item(info, readme_text)]
         issue = json.loads(get(f"/repos/{owner}/{repo}/issues/{number}", timeout / 2))
-        comments = json.loads(get(f"/repos/{owner}/{repo}/issues/{number}/comments?per_page=50", timeout / 2))
+        comment_count = issue.get("comments") or 0
+        comments = []
+        page_count = min(
+            (comment_count + _COMMENTS_PER_PAGE - 1) // _COMMENTS_PER_PAGE, _MAX_COMMENT_PAGES
+        )
+        for page in range(1, page_count + 1):
+            page_comments = json.loads(
+                get(
+                    f"/repos/{owner}/{repo}/issues/{number}/comments?"
+                    f"per_page={_COMMENTS_PER_PAGE}&page={page}&sort=created&direction=desc",
+                    timeout / 2,
+                )
+            )
+            if not page_comments:
+                break
+            comments.extend(page_comments)
+            if len(page_comments) < _COMMENTS_PER_PAGE:
+                break
+        comments.reverse()
+
+        comments_truncated = len(comments) < comment_count
         parts = [issue.get("body") or ""]
+        if comments_truncated:
+            parts.append(
+                f"\n[Comments truncated: showing {len(comments)} of {comment_count} comments.]"
+            )
         for c in comments:
-            parts.append(f"\n@{(c.get('user') or {}).get('login', '')}: {c.get('body') or ''}")
+            author = (c.get("user") or {}).get("login", "")
+            association = c.get("author_association") or "UNKNOWN"
+            created_at = c.get("created_at") or "unknown time"
+            parts.append(f"\n@{author} ({association}, {created_at}): {c.get('body') or ''}")
+        pull_request = issue.get("pull_request") or {}
+        merged_at = pull_request.get("merged_at")
         return [
             make_item(
                 title=issue.get("title"),
@@ -184,8 +215,14 @@ class GitHubChannel(Channel):
                 raw={
                     "state": issue.get("state"),
                     "labels": [lb.get("name") for lb in issue.get("labels", [])],
-                    "comments": issue.get("comments"),
+                    "comments": comment_count,
+                    "comments_returned": len(comments),
+                    "comments_truncated": comments_truncated,
                     "is_pull_request": "pull_request" in issue,
+                    "merged": bool(merged_at),
+                    "merged_at": merged_at,
+                    "state_reason": issue.get("state_reason"),
+                    "closed_at": issue.get("closed_at"),
                 },
             )
         ]
