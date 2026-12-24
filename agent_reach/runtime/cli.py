@@ -53,6 +53,8 @@ For agents:
   agent-reach channels [channel...]       list channels, actions, params (or just the named ones)
   agent-reach <channel> <action> [args]   e.g. agent-reach bilibili search python
   agent-reach read <url>                  read a link with the matching channel
+  agent-reach opencli list <site>         discover OpenCLI read adapters
+  agent-reach opencli <site> <action> [args]  forward adapter options in the dedicated browser
   Search/read try declared public web routes first; --backend selects a site tool
   --backend public-web                  public access only; no browser fallback
 
@@ -248,10 +250,40 @@ def _cmd_channels(args: Sequence[str]) -> int:
             "commands": {
                 "read": "agent-reach read <url>  (picks the channel from the URL)",
                 "action": "agent-reach <channel> <action> [args] [--timeout SECONDS]",
+                "opencli": "agent-reach opencli list <site> | [--timeout SECONDS] <site> <action> [args]",
             },
             "channels": channels,
         }
     )
+
+
+def _cmd_opencli(args: Sequence[str]) -> int:
+    from . import opencli_entry
+
+    if len(args) == 2 and args[0] == "list":
+        site = _channel(args[1])
+        if site is None:
+            return _bad_input(None, "opencli list", "Expected a registered Agent Reach channel.")
+        return _mgmt("opencli list", opencli_entry.discover, site)
+
+    parser = _Parser(prog="opencli", add_help=False, allow_abbrev=False)
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    parser.add_argument("site")
+    parser.add_argument("action")
+    parser.add_argument("args", nargs=argparse.REMAINDER)
+    try:
+        ns = parser.parse_args(list(args))
+    except _ArgError as exc:
+        return _bad_input(None, "opencli", f"{exc}; usage: agent-reach opencli [--timeout SECONDS] <site> <action> [args]")
+    site = _channel(ns.site)
+    if site is None:
+        return _bad_input(None, "opencli", "Expected a registered Agent Reach channel.")
+    if ns.args == ["--help"]:
+        return _mgmt("opencli help", opencli_entry.describe, site, ns.action)
+    try:
+        return _emit(opencli_entry.invoke(site, ns.action, ns.args, timeout=ns.timeout))
+    except ReachError as exc:
+        return _emit(envelope(channel=site.name, action=ns.action, error=exc))
 
 
 def _cmd_check(args: Sequence[str]) -> int:
@@ -594,6 +626,8 @@ def main(argv: Sequence[str]) -> int:
         return _cmd_check(rest)
     if head == "read":
         return _cmd_read(rest)
+    if head == "opencli":
+        return _cmd_opencli(rest)
     if head == "login":
         return _cmd_login(rest)
     if head == "logout":
