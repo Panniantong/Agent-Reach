@@ -691,6 +691,10 @@ def test_retired_commands_are_rejected_without_starting_any_service(argv, monkey
         ("ok: false\nerror:\n  code: AUTH_REQUIRED\n  message: 'Not logged into x.com'\n", "NEED_LOGIN"),
         ("ok: false\nerror:\n  code: COMMAND_EXEC\n  message: 'Pre-navigation to https://x.com failed: Navigation rejected.'\n", "UPSTREAM_BROKEN"),
         ("ok: false\nerror:\n  code: COMMAND_EXEC\n  message: 'TypeError: Failed to fetch'\n", "UPSTREAM_BROKEN"),
+        # Stack frames / identifiers containing "login" (OpenCLI's fetchJsonOrLoginWall)
+        # must not turn a browser-side fetch failure into NEED_LOGIN.
+        ("ok: false\nerror:\n  code: COMMAND_EXEC\n  message: |-\n    TypeError: Failed to fetch\n        at fetchJsonOrLoginWall (<anonymous>:4:19)\n        at <anonymous>:33:22\n", "UPSTREAM_BROKEN"),
+        ("ok: false\nerror:\n  code: COMMAND_EXEC\n  message: |-\n    Error: Not logged in\n        at fetchJsonOrLoginWall (<anonymous>:4:19)\n", "NEED_LOGIN"),
     ],
 )
 def test_opencli_errors_map_to_unified_codes(yaml_text, code):
