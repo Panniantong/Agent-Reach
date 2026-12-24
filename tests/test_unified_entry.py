@@ -238,7 +238,7 @@ def test_check_fails_when_backend_returns_nothing(capsys, fake_cli):
     assert out["results"][0]["error"]["code"] == "EMPTY"
 
 
-def test_skill_command_links_a_skills_dir_and_reports_it(capsys, fake_cli):
+def test_skill_command_links_a_skills_dir_and_reports_it(capsys, fake_cli, requires_symlinks):
     from agent_reach.utils.paths import home_dir
 
     target = home_dir() / "my-ai" / "skills"
