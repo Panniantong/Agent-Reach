@@ -706,7 +706,7 @@ def _optional_entry(c) -> dict:
     return {"channel": c.name, "level": c.level, "add": f"agent-reach add {c.name}", "needs": needs}
 
 
-def setup() -> dict:
+def setup(*, cli_path: Optional[str] = None) -> dict:
     """Add the default channels (except ones the user removed) and place the skill."""
     if not state.exists() and (state.root() / "config.yaml").exists():
         migrate()
@@ -748,8 +748,17 @@ def setup() -> dict:
     }
     from agent_reach.utils.paths import PrivatePathError, atomic_write_private_text
 
-    markdown = installation_report(result)
-    report = {"markdown": markdown, "path": None}
+    locations = {
+        "scope": "current_environment",
+        "cli": cli_path,
+        "data_dir": str(state.root().absolute()),
+        "shared_skill_dir": str(Path(skill["path"]).absolute().parent),
+        "skill_links": [str(Path(path).absolute()) for path in skill["links"]],
+        "skill_copies": [str(Path(path).absolute()) for path in skill["copies"]],
+        "detected_agents": skill["agents"],
+    }
+    markdown = installation_report(result, locations)
+    report = {"markdown": markdown, "path": None, "locations": locations}
     try:
         state.remember_path(state.root() / "installation-report.md", "installation receipt")
         report["path"] = str(atomic_write_private_text(state.root() / "installation-report.md", markdown))
