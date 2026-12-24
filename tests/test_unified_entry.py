@@ -206,6 +206,30 @@ def test_read_routes_by_url(capsys, fake_cli):
     assert out["items"][0]["title"] == "https://fake.test/a"
 
 
+def test_read_by_url_uses_the_routed_actions_timeout(capsys, monkeypatch):
+    budgets = []
+
+    class SlowReader(FakeChannel):
+        actions = (
+            Action("read", "read", (Param("target", "t"),), (("first", "_first_read"),), timeout=90),
+        )
+
+        def _first_read(self, **kw):
+            budgets.append(kw["timeout"])
+            return [{"title": kw["target"]}]
+
+    monkeypatch.setattr(unified, "get_all_channels", lambda: [SlowReader()])
+    for argv in (["fake", "read", "https://fake.test/a"], ["read", "https://fake.test/a"],
+                 ["read", "https://fake.test/a", "--timeout", "5"]):
+        assert _run(capsys, argv)[0] == 0
+    channel_read, url_read, explicit = budgets
+    assert 60 < channel_read <= 90
+    assert 60 < url_read <= 90
+    assert explicit <= 5
+    code, out = _run(capsys, ["read", "https://fake.test/a", "--timeout", "0"])
+    assert code == 1 and out["error"]["code"] == "BAD_INPUT"
+
+
 def test_unknown_command_is_bad_input(capsys, fake_cli):
     for argv in (["install"], ["check-update"], ["nosuchchannel", "search", "x"]):
         code, out = _run(capsys, argv)
