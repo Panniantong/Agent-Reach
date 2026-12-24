@@ -29,12 +29,6 @@
   💬 有问题、想要新平台、或者想看看别人怎么用？来 <a href="https://discord.gg/FN6hpGrYKg">Discord 社区</a> 聊聊。
 </p>
 
-> [!IMPORTANT]
-> **官方唯一网站与安装说明**
->
-> - **唯一官网与云端服务**：[**`https://agent-reach.ai`**](https://agent-reach.ai) 是 Agent Reach 唯一的官方网站与远程 MCP 服务域名。任何形似域名（如 `agentreach.cfd`、`agentreach.net` 等）均与本项目无关，请勿在非官方站点输入密钥或付款。
-> - **PyPI 同名包提醒**：PyPI 上的同名包 `agent-reach` 是另一位开发者的独立无关项目，请勿通过 `pip` / PyPI 直接安装。本地安装本项目请使用官方 GitHub Release（`uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip`，详见 [docs/install.md](docs/install.md)）；免本地安装直连云端请访问 [**`https://agent-reach.ai`**](https://agent-reach.ai)。
-
 ---
 
 ## ❤️赞助商
@@ -250,6 +244,11 @@ Star 一下，下次需要的时候能找到。⭐
 </p>
 
 > Bug 反馈和功能请求请用 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)，更容易跟踪。
+
+## 官方唯一网站与安装说明
+
+- **唯一官网与云端服务**：[**`https://agent-reach.ai`**](https://agent-reach.ai) 是 Agent Reach 唯一的官方网站与远程 MCP 服务域名。任何形似域名（如 `agentreach.cfd`、`agentreach.net` 等）均与本项目无关，请勿在非官方站点输入密钥或付款。
+- **PyPI 同名包提醒**：PyPI 上的同名包 `agent-reach` 是另一位开发者的独立无关项目，请勿通过 `pip` / PyPI 直接安装。本地安装本项目请使用官方 GitHub Release（`uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip`，详见 [docs/install.md](docs/install.md)）；免本地安装直连云端请访问 [**`https://agent-reach.ai`**](https://agent-reach.ai)。
 
 ## 防骗提醒
 
