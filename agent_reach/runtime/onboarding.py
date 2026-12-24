@@ -22,7 +22,7 @@ _PUBLIC_ACCESS = {
     'xiaohongshu': '公开发现页可能提供笔记 ID 和作者；不据此认定正文、评论可读。',
     'instagram': '公开搜索或主页信息可先尝试；HTML 可能只有应用外壳，Caption 和评论未获统一验证。',
     'facebook': '公开搜索摘要可先尝试；帖子正文和评论取决于页面与访问路径。',
-    'linkedin': '公开职位可先搜索、读详情；2026-10-21 已取得免登录职位样本，不保证所有职位可读。',
+    'linkedin': '公开帖子和公开职位可先搜索，公开职位可先读详情；帖子时间优先从 URL 活动 ID 解析，个人动态帖子需登录。',
     'boss': '公开职位索引和页面可先尝试；本轮未做匿名粒度验收。',
     'xueqiu': '公开股票行情和名称搜索可先尝试；社区内容另按所选路径判断。',
 }
@@ -37,7 +37,7 @@ _CAPABILITY_LIMITS = {
     'xiaohongshu': ['只报告实际读取的正文、已加载评论和回复，不承诺完整导出。'],
     'instagram': ['search 搜索用户；没有任意帖子 read 或独立 comments 动作。'],
     'facebook': ['当前仅声明 search/profile，不承诺独立帖文读取或评论导出。'],
-    'linkedin': ['当前仅声明职位搜索和 JD 读取，不承诺联系人或动态抓取。'],
+    'linkedin': ['公开帖子搜索支持按发帖时间过滤（--since/--until），仅覆盖公开索引到的帖子；个人动态 posts 通过站内工具读取可见帖子，不承诺站内关键词搜索或联系人抓取。'],
     'boss': ['当前仅声明职位搜索和 JD 读取；登录不保证平台始终允许访问。'],
     'v2ex': ['回复是否完整须核对分页与实际返回数量。'],
 }
@@ -56,7 +56,7 @@ _QUICK_ACCESS = {
     'xiaohongshu': ('✅ 搜摘要、找链接', '❌ 站内搜、读正文、看评论'),
     'instagram': ('✅ 搜简介', '❌ 找用户、看主页、看帖子'),
     'facebook': ('✅ 搜摘要', '❌ 站内搜、看主页'),
-    'linkedin': ('✅ 找职位、读公开详情', '❌ 站内搜'),
+    'linkedin': ('✅ 搜公开帖子（含时间过滤）、找职位、读详情', '❌ 查个人动态帖子、站内搜职位'),
     'boss': ('✅ 搜标题、找链接', '❌ 站内搜、读详情'),
     'xueqiu': ('✅ 找股票、查行情', '❌ 看热帖、看热股'),
 }
@@ -168,8 +168,8 @@ def capability_summary(channels, statuses):
         current = by_name.get(ch.name, {})
         names = [action.name for action in ch.actions]
         can_login = bool(ch.login_url or ch.login_argv)
-        auth_actions = {'bilibili': ['subtitle'], 'xueqiu': ['hot_posts', 'hot_stocks']}.get(
-            ch.name, names if can_login else [])
+        auth_actions = {'bilibili': ['subtitle'], 'xueqiu': ['hot_posts', 'hot_stocks'],
+                        'linkedin': ['posts', 'jobs', 'read']}.get(ch.name, names if can_login else [])
         entries.append({
             'channel': ch.name,
             'level': ch.level,
