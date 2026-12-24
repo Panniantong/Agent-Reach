@@ -36,3 +36,26 @@ def test_invalid_json_still_loads_defaults():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{broken", encoding="utf-8")
     assert state.load()["channels"] == {}
+
+
+@pytest.mark.parametrize("wrong_type", [[], "unexpected", 42, True])
+def test_malformed_nested_sections_recover_without_rewriting_ledger(wrong_type):
+    raw = json.dumps(
+        {
+            "channels": wrong_type,
+            "tools": wrong_type,
+            "checks": wrong_type,
+            "skill": wrong_type,
+        }
+    )
+    path = state.state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(raw, encoding="utf-8")
+
+    saved = state.load()
+
+    assert saved["channels"] == {}
+    assert saved["tools"] == {}
+    assert saved["checks"] == {}
+    assert saved["skill"] == {"links": [], "unlinked": []}
+    assert path.read_text(encoding="utf-8") == raw
