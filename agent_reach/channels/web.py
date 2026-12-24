@@ -24,6 +24,7 @@ from agent_reach.runtime.result import (
 from agent_reach.runtime.run import http_request
 from agent_reach.utils.url import host_matches, normalize_public_http_url
 
+from .baidu import SEARCH_PARAMS, BaiduChannel
 from .base import Action, Channel, Param
 
 _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
@@ -209,12 +210,9 @@ class WebChannel(Channel):
     actions = (
         Action(
             "search",
-            "Search the web (Exa semantic search)",
-            (
-                Param("query", "what to search for"),
-                Param("limit", "max results", required=False, type=int, default=5),
-            ),
-            (("exa", "_exa_search"),),
+            "网页搜索（默认 Exa，百度支持站点、时间和文件类型等筛选）",
+            SEARCH_PARAMS,
+            (("exa", "_exa_search"), ("baidu", "_baidu_search")),
             live_test={"query": "yt-dlp github repository", "limit": 2},
         ),
         Action(
@@ -253,6 +251,9 @@ class WebChannel(Channel):
         return text
 
     # ── unified entry backends ──
+
+    def _baidu_search(self, **params) -> list:
+        return BaiduChannel()._baidu_search(**params)
 
     def _exa_search(self, *, query: str, limit: int, timeout: float) -> list:
         text = _exa_call("web_search_exa", {"query": query, "objective": query, "numResults": limit}, timeout)

@@ -26,7 +26,9 @@ def _opencli_error(text: str, login_hint: str):
     import yaml
 
     from agent_reach.runtime.result import (
+        BAD_INPUT,
         NEED_LOGIN,
+        NOT_FOUND,
         PLATFORM_BLOCKED,
         RATE_LIMITED,
         UPSTREAM_BROKEN,
@@ -48,6 +50,10 @@ def _opencli_error(text: str, login_hint: str):
         return ReachError(PLATFORM_BLOCKED, message, hint=upstream_hint)
     if code in {"RATE_LIMITED", "RATE_LIMIT"} or any(w in low for w in ("http 429", "too many requests", "访问过于频繁")):
         return ReachError(RATE_LIMITED, message)
+    if code == "ARGUMENT":
+        return ReachError(BAD_INPUT, message, hint=upstream_hint)
+    if code == "EMPTY_RESULT":
+        return ReachError(NOT_FOUND, message, hint=upstream_hint)
     login_words = ("login", "log in", "logged in", "sign in", "http 401", "登录")
     if not re.search(r"\bHTTP 404\b", message, re.I) and (
             "AUTH" in code or "LOGIN" in code or any(w in low for w in login_words)):
@@ -56,12 +62,17 @@ def _opencli_error(text: str, login_hint: str):
     return ReachError(UPSTREAM_BROKEN, message, hint=upstream_hint)
 
 
-def opencli_call(site: str, args, *, timeout: float, login_hint: str = ""):
+def opencli_call(site: str, args, *, timeout: float, login_hint: str = "", dedicated_only: bool = False):
     """One bounded command, using an explicit existing browser binding. No retry."""
-    from agent_reach.runtime.browser_binding import environment
+    from agent_reach.runtime.browser_binding import dedicated_environment, environment
     from agent_reach.runtime.run import CommandFailed, run_cmd
 
-    env = environment(site)
+    if dedicated_only:
+        from agent_reach.runtime import browser
+        browser.ensure_running()
+        env = dedicated_environment()
+    else:
+        env = environment(site)
     argv = ["opencli", site, *args, "-f", "json"]
     try:
         out = run_cmd(argv, timeout=timeout, env=env)

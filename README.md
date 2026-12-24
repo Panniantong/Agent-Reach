@@ -169,6 +169,21 @@
 
 ---
 
+### 百度公开网页搜索（可选）
+
+普通 `agent-reach web search` 仍使用 Exa。若已安装支持 `baidu search` 的 OpenCLI 和专用浏览器，可显式使用百度。百度网页搜索不要求预先登录，不导入普通 Chrome 的登录状态。可先用 `opencli baidu search --help -f json` 核对适配器是否可用。
+
+```bash
+agent-reach web search "冬季食养" --backend baidu --site toutiao.com --time week --limit 10
+agent-reach web search "食养指南" --backend baidu --site gov.cn --filetype pdf \
+  --start-date 2026-12-01 --end-date 2026-12-18 --exact
+```
+
+- `--time` 支持 `all/day/week/month/year`；自定义日期按北京时间计，包含起止日，不能与相对时间叠加。
+- `--site` 填域名。文件类型 `--filetype` 支持 `all/pdf/doc/xls/ppt/rtf/txt`。可组合 `--intitle`、`--inurl`、`--exclude`、`--exact`。`--page` 为起始页，最多读取 5 页、50 条。
+- 指定百度筛选参数时自动选百度，显式指定 Exa 时拒绝不兼容参数。不在两引擎之间自动重试。遇到百度安全验证要停止，由本人在官方页面处理；不等于需要账号登录。
+- 这些是向百度提交的搜索条件，不保证引擎逐条遵循。站点筛选只保留可核实域名的链接。`raw.date` 是搜索卡片上的日期提示，不能代替原文发布时间；严格日期或文件格式要求应核验原文。
+
 ## 装好之后怎么管
 
 Agent Reach 装的所有东西（各渠道的工具、登录、设置）都放在你电脑上同一个文件夹里（`~/.agent-reach/`），不散落到别处。所以升级、管理、删除都很省事，一句话就行。

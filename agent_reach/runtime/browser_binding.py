@@ -31,8 +31,14 @@ def setup_problems(channel: str):
 
 
 def environment(channel: str):
-    from . import browser, session_reuse
+    from . import session_reuse
     session_reuse.prepare(channel)
+    return dedicated_environment()
+
+
+def dedicated_environment():
+    """只绑定专用浏览器，不读取普通浏览器的登录。"""
+    from . import browser
     profile = browser.bound_context()
     if not profile:
         raise ReachError(NEED_SETUP, "OpenCLI has not connected to the dedicated browser")
