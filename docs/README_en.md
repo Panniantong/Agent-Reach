@@ -125,7 +125,7 @@ This table reflects the current open-source release.
 | Channel | Level | What it does | Needs |
 |---|---|---|---|
 | github | default | search repos, read a repo/README, read issues and PRs with comments | nothing |
-| youtube | default | video info, search, subtitles, speech-to-text | nothing; speech-to-text needs a Groq or OpenAI key |
+| youtube | default | video info, search, subtitles, comments, speech-to-text | nothing; speech-to-text needs a Groq or OpenAI key |
 | web | default | web search, page reading (fallback) | nothing |
 | v2ex | default | V2EX (Chinese tech forum) — hot topics, nodes, topics with replies, users | nothing |
 | bilibili | default | Bilibili (Chinese video platform) — search, video info, trending, subtitles | nothing; subtitles need a login (QR scan) |
