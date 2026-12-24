@@ -67,7 +67,8 @@ For the user:
   agent-reach doctor [--text]             status of every channel and installed tool versions (no network)
   agent-reach check [channel] [--text]    live-test channels; --search tests search/jobs only
   agent-reach update [--check]            upgrade Agent Reach, every added channel's tools and the skill
-  agent-reach configure <key> [value]     groq-key | openai-key | proxy | github-token | browser-port
+  agent-reach configure <key> [value]     groq-key | openai-key | openrouter-key | proxy | github-token | browser-port
+  agent-reach configure openrouter-key [--stdin]  hidden prompt or a pipe from a secret manager
   agent-reach uninstall [--dry-run]       remove everything Agent Reach installed
 """
 
@@ -148,7 +149,7 @@ def _parse_action_args(action: Action, args: Sequence[str]) -> Dict[str, object]
             # Join extra words so an unquoted multi-word query still works.
             parser.add_argument(p.name, nargs="+" if p.type is str else None)
         else:
-            parser.add_argument(f"--{p.name}", dest=p.name, default=None)
+            parser.add_argument(f"--{p.name}", dest=p.name, default=None, choices=p.choices or None)
     parser.add_argument("--backend", choices=[b[0] for b in action.backends] +
                         (["public-web"] if action.public_web else []), default=None)
     parser.add_argument("--timeout", type=float, default=action.timeout or DEFAULT_TIMEOUT)
@@ -330,7 +331,7 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
 
     from . import manage
 
-    parser = _Parser(prog=head, add_help=False)
+    parser = _Parser(prog=head, add_help=False, allow_abbrev=head != "configure")
     if head == "setup":
         parser.add_argument("--text", action="store_true")
     elif head in ("add", "remove"):
@@ -343,12 +344,14 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
     elif head == "uninstall":
         parser.add_argument("--dry-run", action="store_true")
     elif head == "configure":
-        parser.add_argument("key")
+        parser.add_argument("key", nargs="?")
         parser.add_argument("value", nargs="?")
         parser.add_argument("--stdin", action="store_true")
     try:
         ns = parser.parse_args(list(args))
     except _ArgError as exc:
+        if head == "configure":
+            return _bad_input(None, head, "Invalid configure arguments. Use a hidden prompt or --stdin for secrets.")
         return _bad_input(None, head, str(exc))
     if head == "setup":
         if ns.text:
@@ -376,18 +379,26 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
     if head == "uninstall":
         return _mgmt(head, manage.uninstall, dry_run=ns.dry_run)
     if head == "configure":
+        valid_names = ", ".join(manage.CONFIG_KEYS)
+        if ns.key is None or ns.key not in manage.CONFIG_KEYS:
+            return _bad_input(None, head, f"Valid key names are {valid_names}.")
+        import getpass
+        import warnings
+
         value = ns.value
-        if ns.stdin:
-            if sys.stdin.isatty() and ns.key.endswith("-key"):
-                import getpass
-
-                value = getpass.getpass(f"{ns.key}: ").strip()
-            else:
-                value = sys.stdin.read().strip()
-        elif value is None and sys.stdin.isatty():
-            import getpass
-
-            value = getpass.getpass(f"{ns.key}: ").strip()
+        interactive = sys.stdin is not None and sys.stdin.isatty()
+        if ns.key == "openrouter-key" and (value is not None or not (interactive or ns.stdin)):
+            return _bad_input(None, head, "Use `agent-reach configure openrouter-key` in a terminal or pipe the key with --stdin.")
+        try:
+            if interactive and (ns.key.endswith("-key") if ns.stdin else value is None):
+                # Fail closed if getpass would fall back to echoed input.
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", getpass.GetPassWarning)
+                    value = getpass.getpass(f"{ns.key}: ").strip()
+            elif ns.stdin and sys.stdin is not None:
+                value = sys.stdin.read(128).removesuffix("\n").removesuffix("\r") if ns.key == "openrouter-key" else sys.stdin.read().strip()
+        except (EOFError, OSError, UnicodeError, getpass.GetPassWarning):
+            return _bad_input(None, head, "Could not read the value securely. Use a terminal or --stdin.")
         return _mgmt(head, manage.configure, ns.key, value or "")
     return _mgmt(head, lambda: {"version": __version__, "install_method": manage.install_method()})
 

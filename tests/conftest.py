@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 """Suite-wide containment for tests that exercise user-facing installers."""
 
+import errno
+import ipaddress
 import os
 import shutil
+import socket
 import subprocess
-import urllib.request
 from pathlib import Path
 
 import pytest
@@ -83,13 +85,40 @@ def isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
     monkeypatch.delenv("OPENCLAW_HOME", raising=False)
     monkeypatch.delenv("HERMES_HOME", raising=False)
+    for key in ("GROQ_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
     # never start the background release check from tests
     monkeypatch.setenv("AGENT_REACH_NO_UPDATE_CHECK", "1")
-    # Public-first routing must not turn adapter unit tests into live requests.
-    # Network tests supply their own response below this fixture.
-    def no_network(*args, **kwargs):
-        raise OSError("Unit tests require an explicit mocked HTTP response")
-    monkeypatch.setattr(urllib.request, "urlopen", no_network)
+    # Fail closed for every HTTP library while preserving loopback test servers.
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+    original_getaddrinfo = socket.getaddrinfo
+
+    def is_loopback(address):
+        host = address[0] if isinstance(address, tuple) and address else address
+        try:
+            return ipaddress.ip_address(str(host)).is_loopback
+        except ValueError:
+            return str(host).lower().rstrip(".") == "localhost"
+
+    def loopback_only_connect(sock, address):
+        if not is_loopback(address):
+            raise OSError("Unit tests require an explicit mocked HTTP response")
+        return original_connect(sock, address)
+
+    def loopback_only_connect_ex(sock, address):
+        if is_loopback(address):
+            return original_connect_ex(sock, address)
+        return errno.ECONNREFUSED
+
+    def loopback_only_getaddrinfo(host, *args, **kwargs):
+        if not is_loopback(host):
+            raise OSError("Unit tests require an explicit mocked HTTP response")
+        return original_getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", loopback_only_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", loopback_only_connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", loopback_only_getaddrinfo)
 
     from agent_reach.runtime import bridge, cdp
     monkeypatch.setattr(bridge, "status", lambda: {"ok": True, "daemonVersion": "1.8.7", "profiles": []})

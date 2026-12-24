@@ -28,6 +28,11 @@ DEFAULT_TIMEOUT = 30.0
 BROWSER_SEARCH_INTERVAL = 10.0
 BACKEND_PAUSE_SECONDS = {TIMEOUT: 60, UPSTREAM_BROKEN: 120, NEED_SETUP: 60}
 RATE_LIMIT_SECONDS = 3600
+PROVIDER_RATE_LIMIT_SECONDS = 60
+
+
+def _provider_rate_limit_seconds(error: ReachError) -> int:
+    return min(RATE_LIMIT_SECONDS, max(1, int(error.retry_after_seconds or PROVIDER_RATE_LIMIT_SECONDS)))
 
 
 def find_action(channel: Channel, name: str) -> Optional[Action]:
@@ -42,6 +47,9 @@ def _validate(action: Action, params: Dict[str, Any]) -> Dict[str, Any]:
         value = params.get(p.name)
         if isinstance(value, str):
             value = value.strip()
+        # An explicitly empty selection must not silently choose the default.
+        if value is not None and p.choices and value not in p.choices:
+            raise ReachError(BAD_INPUT, f"{p.name} must be one of {', '.join(p.choices)}")
         if value is None or value == "":
             if p.required:
                 raise ReachError(BAD_INPUT, f"missing required argument: {p.name}")
@@ -102,31 +110,50 @@ def cooldown(channel: str) -> Optional[dict]:
     return None
 
 
-def backend_pause(channel: Channel, action: str, backend: str) -> Optional[dict]:
-    saved = state.load().get("backend_health", {}).get(channel.name, {}).get(action, {}).get(backend, {})
+def _health_key(backend: str, scope: Optional[str]) -> str:
+    return f"{backend}:{scope}" if scope else backend
+
+
+def backend_pause(channel: Channel, action: str, backend: str, scope: Optional[str] = None) -> Optional[dict]:
+    key = _health_key(backend, scope)
+    saved = state.load().get("backend_health", {}).get(channel.name, {}).get(action, {}).get(key, {})
+    code = saved.get("code")
+    if scope and code == NEED_SETUP:
+        return None
     if saved.get("fingerprint") != _fingerprint(channel):
         return None
-    ttl = BACKEND_PAUSE_SECONDS.get(saved.get("code"), 0)
+    ttl = saved.get("pause_seconds", 0) if scope and code == RATE_LIMITED else BACKEND_PAUSE_SECONDS.get(code, 0)
     remaining = ttl - state.age_seconds(saved.get("at"))
     if remaining <= 0:
         return None
-    return {"code": saved["code"], "retry_after_seconds": max(1, int(remaining)),
-            "message": f"{backend} is temporarily paused after {saved['code']}; retry later"}
+    seconds = max(1, int(remaining))
+    retry = f"in {seconds} seconds" if scope else "later"
+    return {"code": code, "retry_after_seconds": seconds,
+            "message": f"{scope or backend} is temporarily paused after {code}; retry {retry}"}
 
 
-def _remember(channel: Channel, action: str, backend: str, error: Optional[ReachError]) -> None:
+def _remember(channel: Channel, action: str, backend: str, error: Optional[ReachError],
+              scope: Optional[str] = None) -> None:
+    key = _health_key(backend, scope)
     signature, stamp = _fingerprint(channel), state.now()
 
     def change(saved):
         health = saved.setdefault("backend_health", {}).setdefault(channel.name, {}).setdefault(action, {})
         if error is None:
-            health.pop(backend, None)
-        elif error.code in BACKEND_PAUSE_SECONDS:
-            # Store diagnostics only; no query, result, Cookie, or upstream raw text.
-            health[backend] = {"code": error.code, "at": stamp, "fingerprint": signature}
-        if error is not None and error.code == RATE_LIMITED:
+            health.pop(key, None)
+        elif scope and error.code == NEED_SETUP:
+            return
+        elif not scope and error.code == RATE_LIMITED:
             saved.setdefault("cooldowns", {})[channel.name] = {
                 "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp}
+        elif error.code in BACKEND_PAUSE_SECONDS or error.code == RATE_LIMITED:
+            # Store diagnostics only; no query, result, Cookie, or upstream raw text.
+            record: dict[str, object] = {"code": error.code, "at": stamp, "fingerprint": signature}
+            if scope:
+                record["provider"] = scope
+            if error.code == RATE_LIMITED:
+                record["pause_seconds"] = _provider_rate_limit_seconds(error)
+            health[key] = record
     state.mutate(change)
 
 
@@ -213,6 +240,7 @@ def run_action(
 
     try:
         action, clean = validate_action(channel, action_name, params, timeout=timeout)
+        scope = channel.pause_scope(action_name, clean)
     except ReachError as validation_error:
         return envelope(channel=channel.name, action=action_name, elapsed_ms=elapsed(), error=validation_error)
 
@@ -252,11 +280,15 @@ def run_action(
                 raise ReachError(RATE_LIMITED, limited["message"])
             paced = False
             for label, method_name in backends:
-                paused = backend_pause(channel, action_name, label) if not only_backend else None
+                paused = backend_pause(channel, action_name, label, scope) if not only_backend else None
                 if paused:
                     attempts.append({"backend": label, "result": paused["code"], "skipped": True,
                                      "retry_after_seconds": paused["retry_after_seconds"], "message": paused["message"]})
-                    cached_errors.append(ReachError(paused["code"], paused["message"]))
+                    hint = (
+                        f"Wait {paused['retry_after_seconds']} seconds before retrying {scope}."
+                        if scope and paused["code"] == RATE_LIMITED else None
+                    )
+                    cached_errors.append(ReachError(paused["code"], paused["message"], hint=hint))
                     continue
                 if clock.remaining() <= 0:
                     attempts.append({"backend": label, "result": TIMEOUT})
@@ -269,14 +301,16 @@ def run_action(
                     items = _call_with_deadline(getattr(channel, method_name), clean, clock)
                 except BaseException as exc:  # noqa: BLE001
                     err = classify(exc)
+                    if scope and err.code == RATE_LIMITED:
+                        err.hint = f"{err.hint or ''} Wait {_provider_rate_limit_seconds(err)} seconds before retrying."
                     attempts.append({"backend": label, "result": err.code, "message": err.message})
                     errors.append(err)
-                    _remember(channel, action_name, label, err)
+                    _remember(channel, action_name, label, err, scope)
                     if err.code in FINAL_CODES:
                         break
                     continue
                 attempts.append({"backend": label, "result": "ok"})
-                _remember(channel, action_name, label, None)
+                _remember(channel, action_name, label, None, scope)
                 return envelope(
                     channel=channel.name,
                     action=action_name,

@@ -56,6 +56,9 @@ It upgrades the program, every added channel's tools and the skill. Tell the use
 
 - The user just says what they want, e.g. "add Xiaohongshu" → `agent-reach add <channel>`; "remove V2EX" → `agent-reach remove <channel>`.
 - Keys are entered by the user, e.g. a Groq key for Xiaoyuzhou transcription: `agent-reach configure groq-key`.
+- For YouTube transcription, `auto` uses Groq when its key is set, otherwise OpenAI. It does not switch providers after a failure. Use `agent-reach youtube transcribe <url> --provider openrouter` only when the user chooses OpenRouter. If OpenRouter fails, Agent Reach never switches providers.
+- The user enters the key at the hidden prompt in `agent-reach configure openrouter-key` or pipes it from a secret manager with `--stdin`. Never put a key in a command argument or chat. The config field is `openrouter_api_key`. Isolated environments can also use `OPENROUTER_API_KEY`.
+- Audio leaves the machine. OpenRouter chooses DeepInfra, Together or Groq to process it. Logging, retention and training policies vary. Review OpenRouter's [privacy settings](https://openrouter.ai/docs/guides/privacy/provider-logging) and [routing settings](https://openrouter.ai/docs/guides/routing/provider-selection) first. Agent Reach splits audio longer than 10 minutes and sends the parts in order. Each request may incur a charge.
 - Everything else (usage, login, browser) is covered by the installed skill.
 
 Problems and rolling back: [troubleshooting.md](troubleshooting.md).

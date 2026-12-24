@@ -137,7 +137,7 @@
 | bilibili | 默认 | 搜索、视频信息、热门、字幕 | 无；字幕需要登录（扫码） |
 | v2ex | 默认 | 热门、节点、帖子和回复、用户 | 无 |
 | github | 默认 | 搜仓库、读仓库/README、读 issue 和 PR（含评论） | 无 |
-| youtube | 默认 | 视频信息、搜索、字幕、语音转文字 | 无；转文字需要 Groq 或 OpenAI Key |
+| youtube | 默认 | 视频信息、搜索、字幕、语音转文字 | 只有转文字需要 Key。`auto` 有 Groq Key 就用 Groq，否则用 OpenAI。失败后不会自动换服务商。用 OpenRouter 要手动指定 |
 | web | 默认 | 网页搜索、网页阅读（保底） | 无 |
 | xiaohongshu | 可选 | 搜笔记、读正文、看评论 | 登录 |
 | xueqiu | 可选 | 实时行情、搜股票、热帖、热股 | 行情不用登录；热帖、热股要登录 |
@@ -177,6 +177,34 @@
 
 > ⚠️ PyPI 上叫 `agent-reach` 的包不是本项目，请勿从 PyPI 安装，只用 install.md 里的 GitHub 地址。
 
+### YouTube 语音转文字怎么选服务商
+
+默认的 `auto` 有 Groq Key 就用 Groq，没有时用 OpenAI。一次转录失败后不会自动换服务商。要用 OpenRouter，每次都得加上 `--provider openrouter`。如果 OpenRouter 转录失败，Agent Reach 不会自动换用其他服务商。
+
+```text
+agent-reach youtube transcribe <youtube-url> --provider openrouter
+```
+
+在自己的终端里配置 Key。下面第一条命令会隐藏你输入的内容，第二条用 `--stdin` 从密钥管理器读取 Key。不要把 Key 写进命令参数，也不要发到聊天里。
+
+```text
+agent-reach configure openrouter-key
+secret-manager-command | agent-reach configure openrouter-key --stdin
+```
+
+OpenRouter 转录需要付费，默认使用 OpenAI 开源的 `openai/whisper-large-v3`。Key 的配置项是 `openrouter_api_key`，隔离环境里也可以用环境变量 `OPENROUTER_API_KEY`。服务商名称无效或缺少 Key 时，Agent Reach 不会下载音频。
+
+Agent Reach 在本机下载音频并转码，然后把音频上传到 OpenRouter。OpenAI 不在 OpenRouter 上托管这个模型。OpenRouter 从 DeepInfra、Together 和 Groq 中选一家处理音频。各家对日志记录、数据保留和模型训练的规定不一样。请先查看 OpenRouter 的[隐私设置](https://openrouter.ai/docs/guides/privacy/provider-logging)和[路由设置](https://openrouter.ai/docs/guides/routing/provider-selection)，确认哪些服务商能收到音频。
+
+OpenRouter 的文档说明，上游服务商处理单次请求的时限是 60 秒。因此，Agent Reach 会把超过 10 分钟的音频分段，按顺序逐段发送。**每次请求都可能收费。** 每次上传最多 24,000,000 字节。音频最长 4 小时，最多分 24 段。
+
+[OpenRouter 转录报错怎么办](docs/troubleshooting.md#youtube-transcription-providers)
+
+- `401` 时重新输入 Key，`402` 时检查余额和 Key 的额度。`403` 时检查 Key 的权限、模型访问权限和账号限制。
+- 遇到 `400` 或 `413`，先确认点开链接能播放视频，或换个短些的视频。也可以用 `auto`（Groq 或 OpenAI）。视频有字幕时，直接用 `agent-reach youtube subtitle <url>`。
+- 遇到 `429`，按报错提示中的秒数等待，最长一小时。没有可用的等待时间时等一分钟。只有这次 OpenRouter 转录会暂停，其他服务商和 YouTube 的其他操作继续工作。
+- 超时或网络出错时，先检查网络连接和 OpenRouter 的请求记录，再决定是否重试。报错会提醒你重试可能重复扣费，长音频会标明失败的分段。
+
 ---
 
 ## 装好之后怎么管
@@ -215,7 +243,7 @@ agent-reach read https://www.v2ex.com/t/123   # 按链接自动选渠道
 - **登录态只留本机，不上传、不读密码库。** 开源版使用独立后台专用浏览器（不弹窗、只对你这台电脑开放）。首次使用需登录的网站时，会从你 Chrome 复制这一个网站的登录态过去，原浏览器不变；需要重新登录时会打开专用窗口由你本人完成，Agent 从不替你登录，也不会要你的密码。详见[会话配置](agent_reach/skill/references/sessions.md)。
 - **建议用小号登录。** 复用过来的通常是主账号，而平台可能限制自动访问的账号。想换成小号，跟 Agent 说一声就行。
 - **不想碰任何个人账号？** 使用 [Agent Reach Cloud](https://agent-reach.ai/?lang=zh&utm_source=github&utm_medium=readme&utm_content=security)，由 Agent Reach 作者团队托管运行，完全不接触你的任何平台账号。
-- **Key 不要发在聊天里**：在你自己的终端里运行 `agent-reach configure groq-key` 填写。
+- **Key 不要发在聊天里**：在你自己的终端里运行 `agent-reach configure groq-key` 或 `agent-reach configure openrouter-key` 填写。
 
 ### 🗑️ 卸载
 
