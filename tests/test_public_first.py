@@ -284,3 +284,231 @@ def test_invalid_job_links_fail_before_public_or_browser_access(target, monkeypa
     out = run_action(LinkedInChannel(), "read", {"target": target})
     assert out["error"]["code"] == "BAD_INPUT"
     request.assert_not_called()
+
+
+def _snowflake_id(iso_utc: str) -> str:
+    from datetime import datetime, timezone
+
+    dt = datetime.fromisoformat(iso_utc.replace("Z", "+00:00")).astimezone(timezone.utc)
+    return str((int(dt.timestamp()) * 1000) << 22)
+
+
+def test_linkedin_activity_timestamp_decodes_post_and_feed_urls():
+    from datetime import datetime, timezone
+
+    from agent_reach.channels.linkedin import _activity_timestamp
+
+    expected = "2026-11-15T08:30:00Z"
+    aid = _snowflake_id(expected)
+    assert _activity_timestamp(f"https://www.linkedin.com/posts/alice_python-activity-{aid}-abcd/") == datetime(
+        2026, 11, 15, 8, 30, 0, tzinfo=timezone.utc
+    )
+    assert _activity_timestamp(f"https://www.linkedin.com/feed/update/urn:li:activity:{aid}/") == datetime(
+        2026, 11, 15, 8, 30, 0, tzinfo=timezone.utc
+    )
+    assert _activity_timestamp(f"https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A{aid}/") == datetime(
+        2026, 11, 15, 8, 30, 0, tzinfo=timezone.utc
+    )
+    assert _activity_timestamp(f"https://www.linkedin.com/feed/update/urn:li:share:{aid}/") == datetime(
+        2026, 11, 15, 8, 30, 0, tzinfo=timezone.utc
+    )
+    assert _activity_timestamp(f"https://www.linkedin.com/feed/update/urn:li:ugcPost:{aid}/") == datetime(
+        2026, 11, 15, 8, 30, 0, tzinfo=timezone.utc
+    )
+    assert _activity_timestamp("https://www.linkedin.com/in/alice/") is None
+    assert _activity_timestamp("https://www.linkedin.com/posts/alice-activity-1000000000000000000-ab/") is None
+
+
+@pytest.mark.parametrize("added", [False, True])
+def test_linkedin_search_posts_uses_public_web_once_and_sorts_newest_first(monkeypatch, added):
+    from agent_reach.runtime import browser, dispatch
+
+    if added:
+        data = state.load()
+        data["channels"]["linkedin"] = {"added_at": state.now()}
+        state.save(data)
+    for module, name in ((manage, "add"), (tools, "ensure"), (browser, "ensure_running"), (dispatch, "query_slot")):
+        monkeypatch.setattr(module, name, Mock(side_effect=AssertionError("public post search touched browser")))
+
+    older_id = _snowflake_id("2026-10-01T10:00:00Z")
+    newer_id = _snowflake_id("2026-12-10T12:00:00Z")
+    search = Mock(return_value=[
+        make_item(title="Older", url=f"https://www.linkedin.com/posts/bob-activity-{older_id}-xy/", text="old"),
+        make_item(title="Ignored Profile", url="https://www.linkedin.com/in/bob/", text="profile"),
+        make_item(title="Newer", url=f"https://www.linkedin.com/feed/update/urn:li:activity:{newer_id}/", text="new"),
+        make_item(title="Evil", url=f"https://linkedin.com.evil.test/posts/bob-activity-{newer_id}-xy/", text="bad"),
+    ])
+    monkeypatch.setattr(WebChannel, "_exa_search", search)
+
+    out = run_action(LinkedInChannel(), "search", {"query": "python", "limit": 2})
+    assert out["ok"] and out["backend"] == "public-web"
+    assert search.call_count == 1
+    query = search.call_args.kwargs["query"]
+    assert "site:linkedin.com/posts/" in query and "site:linkedin.com/feed/update/" in query
+    assert out["meta"]["access"]["mode"] == "public"
+    assert out["meta"]["access"]["scope"] == "search_results"
+    assert [i["title"] for i in out["items"]] == ["Newer", "Older"]
+    assert [i["published_at"] for i in out["items"]] == ["2026-12-10T12:00:00Z", "2026-10-01T10:00:00Z"]
+    assert all(i["raw"]["published_at_source"] == "linkedin_snowflake" for i in out["items"])
+
+
+def test_linkedin_search_posts_overfetches_and_filters_by_time_range(monkeypatch):
+    old_id = _snowflake_id("2026-09-01T00:00:00Z")
+    in_range_1 = _snowflake_id("2026-12-05T09:00:00Z")
+    in_range_2 = _snowflake_id("2026-12-06T23:59:00Z")
+    future_id = _snowflake_id("2026-12-20T00:00:00Z")
+    search = Mock(return_value=[
+        make_item(title="Too old", url=f"https://www.linkedin.com/posts/a-activity-{old_id}-aa/"),
+        make_item(title="Undated", url="https://www.linkedin.com/posts/a-no-id/"),
+        make_item(title="Match 1", url=f"https://www.linkedin.com/posts/a-activity-{in_range_1}-bb/"),
+        make_item(title="Match 2", url=f"https://www.linkedin.com/posts/a-activity-{in_range_2}-cc/"),
+        make_item(title="Too new", url=f"https://www.linkedin.com/posts/a-activity-{future_id}-dd/"),
+    ])
+    monkeypatch.setattr(WebChannel, "_exa_search", search)
+
+    out = run_action(
+        LinkedInChannel(),
+        "search",
+        {"query": "ai agents", "limit": 2, "since": "2026-12-01", "until": "2026-12-06"},
+    )
+    assert out["ok"] and out["backend"] == "public-web"
+    assert search.call_args.kwargs["limit"] == 15  # over-fetched for client-side time filter
+    assert [i["title"] for i in out["items"]] == ["Match 2", "Match 1"]
+    assert out["meta"]["time_filter"]["matched"] == 2
+    assert out["meta"]["time_filter"]["dropped_out_of_range"] == 2
+    assert out["meta"]["time_filter"]["dropped_undated"] == 1
+
+
+def test_linkedin_search_posts_empty_time_range_fails_without_double_call_or_cooldown(monkeypatch):
+    old_id = _snowflake_id("2026-01-01T00:00:00Z")
+    search = Mock(return_value=[
+        make_item(title="Too old", url=f"https://www.linkedin.com/posts/a-activity-{old_id}-aa/"),
+    ])
+    monkeypatch.setattr(WebChannel, "_exa_search", search)
+
+    out = run_action(LinkedInChannel(), "search", {"query": "ai", "since": "2026-12-01", "until": "2026-12-10"})
+    assert not out["ok"] and out["error"]["code"] == "UPSTREAM_BROKEN"
+    assert out["backend"] is None and out["items"] == []
+    assert search.call_count == 1
+    assert out["meta"]["time_filter"]["dropped_out_of_range"] == 1
+    assert not state.load().get("cooldowns", {}).get("linkedin")
+
+
+@pytest.mark.parametrize("params", [
+    {"query": "ai", "since": "not-a-date"},
+    {"query": "ai", "since": "0d"},
+    {"query": "ai", "since": "2026-12-20", "until": "2026-12-01"},
+])
+def test_linkedin_search_rejects_invalid_time_filters_before_network(monkeypatch, params):
+    search = Mock(side_effect=AssertionError("invalid time filter triggered search"))
+    monkeypatch.setattr(WebChannel, "_exa_search", search)
+    out = run_action(LinkedInChannel(), "search", params)
+    assert not out["ok"] and out["error"]["code"] == "BAD_INPUT"
+    search.assert_not_called()
+
+
+def test_linkedin_search_accepts_relative_time_and_rejects_opencli_backend(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    recent_dt = datetime.now(timezone.utc) - timedelta(hours=2)
+    old_dt = datetime.now(timezone.utc) - timedelta(days=5)
+    recent_id = str((int(recent_dt.timestamp()) * 1000) << 22)
+    old_id = str((int(old_dt.timestamp()) * 1000) << 22)
+    search = Mock(return_value=[
+        make_item(title="Recent", url=f"https://www.linkedin.com/posts/a-activity-{recent_id}-aa/"),
+        make_item(title="Old", url=f"https://www.linkedin.com/posts/a-activity-{old_id}-bb/"),
+    ])
+    monkeypatch.setattr(WebChannel, "_exa_search", search)
+
+    out = run_action(LinkedInChannel(), "search", {"query": "ai", "since": "24h", "limit": 2})
+    assert out["ok"] and [i["title"] for i in out["items"]] == ["Recent"]
+
+    bad = run_action(LinkedInChannel(), "search", {"query": "ai"}, only_backend="opencli")
+    assert not bad["ok"] and bad["error"]["code"] == "BAD_INPUT"
+
+
+def test_linkedin_search_capability_summary_excludes_search_from_auth_actions():
+    from agent_reach.runtime.onboarding import capability_summary
+
+    summary = capability_summary([LinkedInChannel()], [{"channel": "linkedin", "status": "not_added"}])
+    entry = summary["channels"][0]
+    assert set(entry["authentication"]["may_enable_actions"]) == {"posts", "jobs", "read"}
+
+
+def test_linkedin_posts_validates_profile_url_and_filters_by_time(monkeypatch):
+    recent_id = _snowflake_id("2026-12-10T10:00:00Z")
+    older_id = _snowflake_id("2026-08-01T10:00:00Z")
+    site = Mock(return_value=[
+        make_item(
+            title="Older",
+            url=f"https://www.linkedin.com/posts/alice-activity-{older_id}-aa/",
+            raw={"posted_at": "4mo", "reactions": 10},
+        ),
+        make_item(
+            title="Recent",
+            url=f"https://www.linkedin.com/posts/alice-activity-{recent_id}-bb/",
+            raw={"posted_at": "2d", "reactions": 42},
+        ),
+    ])
+    monkeypatch.setattr(LinkedInChannel, "_opencli", site)
+
+    out = run_action(
+        LinkedInChannel(),
+        "posts",
+        {
+            "profile_url": "https://uk.linkedin.com/in/alice-smith/recent-activity/all/",
+            "limit": 2,
+            "since": "2026-12-01",
+        },
+        only_backend="opencli",
+    )
+    assert out["ok"] and out["backend"] == "opencli"
+    assert site.call_args.args[0] == [
+        "posts",
+        "--limit",
+        "15",
+        "--profile-url",
+        "https://www.linkedin.com/in/alice-smith/",
+    ]
+    assert [i["title"] for i in out["items"]] == ["Recent"]
+    assert out["items"][0]["published_at"] == "2026-12-10T10:00:00Z"
+    assert out["items"][0]["raw"]["reactions"] == 42
+    assert out["items"][0]["raw"]["source_published_at"] == "2d"
+
+
+def test_linkedin_posts_preserves_upstream_posted_at_without_snowflake(monkeypatch):
+    site = Mock(return_value=[
+        make_item(title="Visible post", url="https://www.linkedin.com/posts/alice-no-id/", raw={"posted_at": "3d"}),
+    ])
+    monkeypatch.setattr(LinkedInChannel, "_opencli", site)
+
+    out = run_action(LinkedInChannel(), "posts", {"limit": 1}, only_backend="opencli")
+    assert out["ok"]
+    assert site.call_args.args[0] == ["posts", "--limit", "1"]
+    assert out["items"][0]["published_at"] == "3d"
+
+
+def test_linkedin_posts_no_time_match_returns_not_found(monkeypatch):
+    older_id = _snowflake_id("2026-01-01T10:00:00Z")
+    site = Mock(return_value=[
+        make_item(title="Old", url=f"https://www.linkedin.com/posts/alice-activity-{older_id}-aa/"),
+    ])
+    monkeypatch.setattr(LinkedInChannel, "_opencli", site)
+
+    out = run_action(LinkedInChannel(), "posts", {"since": "2026-12-01"}, only_backend="opencli")
+    assert not out["ok"] and out["error"]["code"] == "NOT_FOUND"
+
+
+@pytest.mark.parametrize("profile_url", [
+    "https://linkedin.com.evil.test/in/alice/",
+    "https://user@linkedin.com/in/alice/",
+    "https://www.linkedin.com/jobs/view/123",
+    "https://www.linkedin.com/in/../admin/",
+    "https://www.linkedin.com/in/%2e%2e/",
+])
+def test_linkedin_posts_rejects_invalid_profile_urls(profile_url, monkeypatch):
+    site = Mock(side_effect=AssertionError("invalid profile_url reached OpenCLI"))
+    monkeypatch.setattr(LinkedInChannel, "_opencli", site)
+    out = run_action(LinkedInChannel(), "posts", {"profile_url": profile_url})
+    assert not out["ok"] and out["error"]["code"] == "BAD_INPUT"
+    site.assert_not_called()

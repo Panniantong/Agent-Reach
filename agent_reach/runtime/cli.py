@@ -149,8 +149,8 @@ def _parse_action_args(action: Action, args: Sequence[str]) -> Dict[str, object]
             parser.add_argument(p.name, nargs="+" if p.type is str else None)
         else:
             parser.add_argument(f"--{p.name}", dest=p.name, default=None)
-    parser.add_argument("--backend", choices=[b[0] for b in action.backends] +
-                        (["public-web"] if action.public_web else []), default=None)
+    parser.add_argument("--backend", choices=list(dict.fromkeys(
+                        [b[0] for b in action.backends] + (["public-web"] if action.public_web else []))), default=None)
     parser.add_argument("--timeout", type=float, default=action.timeout or DEFAULT_TIMEOUT)
     ns = vars(parser.parse_args(list(args)))
     for p in action.params:
