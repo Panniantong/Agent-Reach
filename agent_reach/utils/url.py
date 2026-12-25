@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 from urllib.parse import urlsplit
+
+_SCHEME_PREFIX_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 
 _BLOCKED_PUBLIC_FETCH_HOSTS = {
     "home.arpa",
@@ -56,15 +59,19 @@ def normalize_public_http_url(url: str) -> str:
         )
     ):
         raise ValueError("only public HTTP(S) URLs are allowed")
-    if "://" not in candidate:
+    if not _SCHEME_PREFIX_RE.match(candidate):
         candidate = f"https://{candidate}"
 
     try:
         parsed = urlsplit(candidate)
-        host = (parsed.hostname or "").lower().rstrip(".")
+        raw_host = (parsed.hostname or "").lower().rstrip(".")
+        if raw_host and ":" not in raw_host:
+            host = raw_host.encode("idna").decode("ascii").lower().rstrip(".")
+        else:
+            host = raw_host
         # Accessing the port rejects malformed or out-of-range authorities.
         _ = parsed.port
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, UnicodeError):
         raise ValueError("only public HTTP(S) URLs are allowed") from None
 
     literal_address = _literal_ip_address(host)
@@ -103,9 +110,20 @@ def host_matches(url: str, *domains: str) -> bool:
     than substring matching prevents lookalikes such as ``x.com.evil.test`` and
     userinfo disguises such as ``x.com@evil.test``.
     """
+    if (
+        not isinstance(url, str)
+        or not url
+        or "\\" in url
+        or any(
+            character.isspace() or ord(character) < 0x20 or ord(character) == 0x7F
+            for character in url
+        )
+    ):
+        return False
+
     try:
         parsed = urlsplit(url)
-        host = (parsed.hostname or "").lower().rstrip(".")
+        raw_host = (parsed.hostname or "").lower()
         # ``hostname`` is permissive: malformed or out-of-range ports only
         # raise when ``port`` is accessed. Force that validation here so
         # hostile authorities fail closed.
@@ -115,7 +133,18 @@ def host_matches(url: str, *domains: str) -> bool:
 
     if parsed.scheme.lower() not in {"http", "https"}:
         return False
-    if not host or parsed.username is not None or parsed.password is not None:
+    if (
+        not raw_host
+        or "%" in raw_host
+        or raw_host.startswith(".")
+        or ".." in raw_host
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return False
+
+    host = raw_host.rstrip(".")
+    if not host:
         return False
 
     return domain_matches(host, *domains)
