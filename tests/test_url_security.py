@@ -166,3 +166,21 @@ def test_github_can_handle_accepts_repo_issue_and_pr_links(url):
 )
 def test_host_matches_rejects_invalid_ports(malicious_url):
     assert not host_matches(malicious_url, "x.com")
+
+
+@pytest.mark.parametrize(
+    "malicious_url",
+    [
+        r"https://evil.test\.x.com/user/status/1",
+        r"https://127.0.0.1\.x.com/user/status/1",
+        "https://evil.test%2f.x.com/user/status/1",
+        "https://x.com\r\n/user/status/1",
+        "https://x.com\t/user/status/1",
+        "https://.x.com/user/status/1",
+        "https://a..x.com/user/status/1",
+        "https://x.com../user/status/1",
+    ],
+)
+def test_host_matches_rejects_ambiguous_authorities(malicious_url):
+    assert not host_matches(malicious_url, "x.com")
+    assert not TwitterChannel().can_handle(malicious_url)
