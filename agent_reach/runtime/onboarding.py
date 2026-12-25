@@ -25,6 +25,7 @@ _PUBLIC_ACCESS = {
     'linkedin': '公开职位可先搜索、读详情；2026-10-21 已取得免登录职位样本，不保证所有职位可读。',
     'boss': '公开职位索引和页面可先尝试；本轮未做匿名粒度验收。',
     'xueqiu': '公开股票行情和名称搜索可先尝试；社区内容另按所选路径判断。',
+    'arxiv': '论文检索和摘要走 arXiv 公开 API，不需要登录或 Key。',
 }
 
 _CAPABILITY_LIMITS = {
@@ -40,6 +41,7 @@ _CAPABILITY_LIMITS = {
     'linkedin': ['当前仅声明职位搜索和 JD 读取，不承诺联系人或动态抓取。'],
     'boss': ['当前仅声明职位搜索和 JD 读取；登录不保证平台始终允许访问。'],
     'v2ex': ['回复是否完整须核对分页与实际返回数量。'],
+    'arxiv': ['read 返回元信息、摘要和 PDF 链接，不下载或解析 PDF 正文。'],
 }
 
 
@@ -59,6 +61,7 @@ _QUICK_ACCESS = {
     'linkedin': ('✅ 找职位、读公开详情', '❌ 站内搜'),
     'boss': ('✅ 搜标题、找链接', '❌ 站内搜、读详情'),
     'xueqiu': ('✅ 找股票、查行情', '❌ 看热帖、看热股'),
+    'arxiv': ('✅ 搜论文、读摘要', '—'),
 }
 
 _DISPLAY_NAMES = {
@@ -66,7 +69,7 @@ _DISPLAY_NAMES = {
     'github': 'GitHub', 'youtube': 'YouTube', 'bilibili': 'B站', 'v2ex': 'V2EX',
     'web': '网页', 'reddit': 'Reddit', 'twitter': 'X / Twitter', 'facebook': 'Facebook',
     'instagram': 'Instagram', 'xiaohongshu': '小红书', 'linkedin': 'LinkedIn',
-    'boss': 'BOSS直聘', 'xueqiu': '雪球',
+    'boss': 'BOSS直聘', 'xueqiu': '雪球', 'arxiv': 'arXiv',
 }
 
 _STATUS_LABELS = {
