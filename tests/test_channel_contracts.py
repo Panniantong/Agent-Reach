@@ -33,6 +33,7 @@ def test_channel_can_handle_contract():
         "xiaohongshu": "https://www.xiaohongshu.com/explore/123",
         "linkedin": "https://www.linkedin.com/in/test",
         "xueqiu": "https://xueqiu.com/S/SH600519",
+        "arxiv": "https://arxiv.org/abs/1706.03762",
         "web": "https://example.com",
     }
     for ch in get_all_channels():
