@@ -28,3 +28,14 @@ def test_plain_search_keeps_original_command_and_site_order(commands):
     result = search({"limit": 1})
     assert commands == [("xiaohongshu", ["search", "winter food", "--limit", "1"])]
     assert [item["title"] for item in result["items"]] == ["First"]
+
+
+def test_sort_requires_site_search(commands, monkeypatch):
+    from agent_reach.runtime import public_web
+
+    monkeypatch.setattr(dispatch, "_channel_added", lambda channel: False)
+    monkeypatch.setattr(public_web, "attempt", lambda *a, **kw: pytest.fail("lost sort"))
+    assert search({"sort": "latest"}, backend=None)["ok"]
+    assert commands[0][1][-2:] == ["--sort", "latest"]
+    assert search({"sort": "latest"}, backend="public-web")["error"]["code"] == "BAD_INPUT"
+    assert len(commands) == 1

@@ -25,6 +25,8 @@ class Param:
     required: bool = True
     type: type = str
     default: object = None
+    # Public web results cannot satisfy an explicit site-specific option.
+    site_only: bool = False
 
 
 @dataclass(frozen=True)
