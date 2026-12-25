@@ -12,6 +12,16 @@ _XHS_LOGIN_HINT = (
 )
 
 
+# OpenCLI 2.0.3 search panel values. The first value is the site default.
+_SEARCH_FILTERS = {
+    "sort": ("comprehensive", "latest", "most-liked", "most-commented", "most-collected"),
+    "note-type": ("all", "video", "image"),
+    "publish-time": ("anytime", "day", "week", "half-year"),
+    "scope": ("all", "seen", "unseen", "following"),
+    "location": ("all", "same-city", "nearby"),
+}
+
+
 class XiaoHongShuChannel(Channel):
     name = "xiaohongshu"
     description = "小红书笔记"
@@ -29,10 +39,13 @@ class XiaoHongShuChannel(Channel):
     actions = (
         Action(
             "search",
-            "Search notes",
+            "Search notes; combine site filters with OpenCLI before limiting results",
             (
                 Param("query", "what to search for"),
                 Param("limit", "max results", required=False, type=int, default=5),
+                *(Param(name, f"OpenCLI only: {', '.join(values)} (default: {values[0]})",
+                        required=False, site_only=True)
+                  for name, values in _SEARCH_FILTERS.items()),
             ),
             (("opencli", "_opencli_search"),),
             live_test={"query": "咖啡", "limit": 2},
@@ -63,9 +76,13 @@ class XiaoHongShuChannel(Channel):
 
     # ── unified entry backends ──
 
-    def _opencli_search(self, *, query: str, limit: int, timeout: float) -> list:
+    def _opencli_search(self, *, query: str, limit: int, timeout: float, **filters) -> list:
+        args = ["search", query, "--limit", str(limit)]
+        for name in _SEARCH_FILTERS:
+            if filters.get(name) is not None:
+                args.extend([f"--{name}", filters[name]])
         rows = opencli_call(
-            "xiaohongshu", ["search", query, "--limit", str(limit)],
+            "xiaohongshu", args,
             timeout=timeout, login_hint=_XHS_LOGIN_HINT,
         )
         items = opencli_items(rows)[:limit]
@@ -97,6 +114,10 @@ class XiaoHongShuChannel(Channel):
 
 
     def validate_params(self, action, params):
+        if action == "search":
+            for name, values in _SEARCH_FILTERS.items():
+                if params.get(name) is not None and params[name] not in values:
+                    raise ReachError(BAD_INPUT, f"--{name} must be one of: {', '.join(values)}")
         if action == "comments":
             self._validate_comments(params["target"], params["limit"])
 

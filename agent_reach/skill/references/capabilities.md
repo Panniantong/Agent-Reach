@@ -29,3 +29,16 @@ Read when the user asks what can be fetched or how complete a result is. Declare
 | 小宇宙 | 节目页标题、简介 | transcribe 整集转文字；需要用户提供 Groq Key（`agent-reach configure groq-key`） |
 
 登录后的能力表述使用“可启用/尝试上述浏览器动作”，不使用“登录后支持全部评论”。用户跳过登录时交付已有公开证据。
+
+
+## 小红书站内筛选 / Xiaohongshu search filters
+
+```bash
+agent-reach xiaohongshu search "冬季食养" --publish-time week --sort most-liked --limit 5
+```
+
+一周内点赞最多的 5 篇笔记。站内筛选后再限制条数，不回退到公开网页搜索。
+This requests the five most liked notes from the past week. OpenCLI applies filters on the site
+before limiting results. Combine one value per option. Run `agent-reach channels xiaohongshu`
+for choices and defaults. Filtered searches skip public web fallback. Account scope may require
+login, and location filters may require browser permission.
