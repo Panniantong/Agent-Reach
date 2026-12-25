@@ -149,6 +149,7 @@ La instalación inicial activa cinco canales. Puedes añadir los demás cuando l
 | xueqiu | Opcional | Consultar cotizaciones, buscar acciones y ver las publicaciones y acciones más populares en Xueqiu | Las cotizaciones en tiempo real son públicas. Para ver las tendencias hay que iniciar sesión |
 | boss | Opcional | Buscar ofertas de empleo y leer descripciones de puestos en BOSS Zhipin, un portal de empleo chino | Iniciar sesión |
 | xiaoyuzhou | Opcional | Transcribir episodios de la plataforma china de pódcasts Xiaoyuzhou | Clave de API de Groq |
+| arxiv | Opcional | Buscar artículos en arXiv (por autor, categoría y otros campos) y leer resúmenes y enlaces al PDF | Ninguno |
 | twitter | Experimental | Buscar publicaciones en X, consultar perfiles y publicaciones recientes de una cuenta y leer las respuestas a una publicación | Iniciar sesión |
 | facebook | Experimental | Hacer búsquedas y consultar perfiles de personas y páginas | Iniciar sesión |
 | instagram | Experimental | Buscar usuarios y consultar sus perfiles y publicaciones recientes | Iniciar sesión |

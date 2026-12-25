@@ -149,6 +149,7 @@ A instalação já ativa cinco canais. Você pode adicionar os demais quando pre
 | xueqiu | Opcional | Consulta cotações em tempo real, busca ações e mostra os posts e as ações em alta no Xueqiu | As cotações são públicas. Para ver o que está em alta, é preciso fazer login |
 | boss | Opcional | Busca vagas de emprego e suas descrições no BOSS Zhipin, um portal de empregos chinês | Login |
 | xiaoyuzhou | Opcional | Transcreve episódios do Xiaoyuzhou, uma plataforma chinesa de podcasts | Chave de API da Groq |
+| arxiv | Opcional | Busca artigos no arXiv (por autor, categoria e outros campos) e mostra resumos e links para o PDF | Nenhum |
 | twitter | Experimental | Busca posts no X, consulta perfis e publicações recentes de uma conta e lê as respostas a um post | Login |
 | facebook | Experimental | Faz buscas e consulta perfis de pessoas e páginas | Login |
 | instagram | Experimental | Busca usuários, consulta perfis e mostra os posts recentes de cada conta | Login |
