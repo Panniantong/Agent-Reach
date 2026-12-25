@@ -34,12 +34,14 @@ def _json(path: str):
 
 
 def _read_frame(sock: socket.socket, buf: bytes):
+    parts: list[bytes] = []
     while True:
         while len(buf) < 2:
             chunk = sock.recv(4096)
             if not chunk:
                 return None, buf
             buf += chunk
+        fin = bool(buf[0] & 0x80)
         opcode, length, head = buf[0] & 0x0F, buf[1] & 0x7F, 2
         if length in (126, 127):
             need = 2 if length == 126 else 8
@@ -58,8 +60,20 @@ def _read_frame(sock: socket.socket, buf: bytes):
         payload, buf = buf[head:head + length], buf[head + length:]
         if opcode == 0x8:
             return None, buf
-        if opcode in (0x0, 0x1, 0x2):
-            return payload, buf
+        if opcode >= 0x8:
+            continue  # control frames (ping/pong) may interleave fragmented messages
+        if opcode in (0x1, 0x2):
+            if parts:
+                return None, buf
+            if fin:
+                return payload, buf
+            parts = [payload]
+        elif opcode == 0x0:
+            if not parts:
+                return None, buf
+            parts.append(payload)
+            if fin:
+                return b"".join(parts), buf
 
 
 def _send(sock: socket.socket, text: str) -> None:
