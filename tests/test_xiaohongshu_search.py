@@ -39,3 +39,12 @@ def test_sort_requires_site_search(commands, monkeypatch):
     assert commands[0][1][-2:] == ["--sort", "latest"]
     assert search({"sort": "latest"}, backend="public-web")["error"]["code"] == "BAD_INPUT"
     assert len(commands) == 1
+
+
+def test_filter_before_limiting_ranked_notes(commands):
+    result = search({"sort": "most-liked", "publish-time": "week", "note-type": "video", "limit": 1})
+    assert commands == [("xiaohongshu", [
+        "search", "winter food", "--limit", "1", "--sort", "most-liked",
+        "--note-type", "video", "--publish-time", "week",
+    ])]
+    assert [item["title"] for item in result["items"]] == ["First"]
