@@ -17,6 +17,8 @@ _SEARCH_FILTERS = {
     "sort": ("comprehensive", "latest", "most-liked", "most-commented", "most-collected"),
     "note-type": ("all", "video", "image"),
     "publish-time": ("anytime", "day", "week", "half-year"),
+    "scope": ("all", "seen", "unseen", "following"),
+    "location": ("all", "same-city", "nearby"),
 }
 
 

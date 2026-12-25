@@ -48,3 +48,9 @@ def test_filter_before_limiting_ranked_notes(commands):
         "--note-type", "video", "--publish-time", "week",
     ])]
     assert [item["title"] for item in result["items"]] == ["First"]
+
+
+@pytest.mark.parametrize("scope,location", [("following", "same-city"), ("unseen", "nearby")])
+def test_account_and_location_filters(commands, scope, location):
+    assert search({"scope": scope, "location": location})["ok"]
+    assert commands[0][1][-4:] == ["--scope", scope, "--location", location]
