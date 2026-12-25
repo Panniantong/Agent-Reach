@@ -54,3 +54,26 @@ def test_filter_before_limiting_ranked_notes(commands):
 def test_account_and_location_filters(commands, scope, location):
     assert search({"scope": scope, "location": location})["ok"]
     assert commands[0][1][-4:] == ["--scope", scope, "--location", location]
+
+
+@pytest.mark.parametrize("name", ["sort", "note-type", "publish-time", "scope", "location"])
+def test_invalid_filters_fail_before_browser_access(commands, name):
+    result = search({name: "unsupported"})
+    assert result["error"]["code"] == "BAD_INPUT"
+    assert f"--{name}" in result["error"]["message"]
+    assert not commands
+
+
+def test_backend_failure_never_retries_without_filters(commands, monkeypatch):
+    from agent_reach.runtime import public_web
+    from agent_reach.runtime.result import UPSTREAM_BROKEN, ReachError
+
+    def unavailable(*args, **kwargs):
+        raise ReachError(UPSTREAM_BROKEN, "location filter unavailable")
+
+    monkeypatch.setattr(dispatch, "_channel_added", lambda channel: True)
+    monkeypatch.setattr(xiaohongshu, "opencli_call", unavailable)
+    monkeypatch.setattr(public_web, "attempt", lambda *a, **kw: pytest.fail("lost location"))
+    result = search({"location": "nearby"}, backend=None)
+    assert result["error"]["code"] == UPSTREAM_BROKEN
+    assert "location filter unavailable" in result["error"]["message"]
