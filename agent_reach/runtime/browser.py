@@ -574,13 +574,23 @@ def _close_for_restart() -> None:
 
 def start(url: str = "about:blank") -> None:
     """Explicit human login: show a window using the same saved profile."""
+    from .result import NEED_SETUP, ReachError
+
     touch()
     with start_lock():
-        if is_running():
+        running = is_running()
+        if running:
             _require_owned()
             if not _load_state().get("headless", False):
                 open_url(url)
                 return
+        # Check before closing a working headless browser for the login window.
+        if platform.system() == "Linux" and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            raise ReachError(
+                NEED_SETUP, "Interactive login needs a graphical display (DISPLAY or WAYLAND_DISPLAY).",
+                hint="Run agent-reach login from a desktop session on this machine, using the same user account.",
+            )
+        if running:
             _close_for_restart()
         _launch(url, headless=False)
 
