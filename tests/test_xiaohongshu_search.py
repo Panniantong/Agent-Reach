@@ -77,3 +77,14 @@ def test_backend_failure_never_retries_without_filters(commands, monkeypatch):
     result = search({"location": "nearby"}, backend=None)
     assert result["error"]["code"] == UPSTREAM_BROKEN
     assert "location filter unavailable" in result["error"]["message"]
+
+
+def test_cli_accepts_all_five_filters_together(commands):
+    from agent_reach.runtime import cli
+
+    flags = ["--sort", "most-collected", "--note-type", "image", "--publish-time", "half-year",
+             "--scope", "seen", "--location", "same-city"]
+    status = cli._cmd_action(xiaohongshu.XiaoHongShuChannel(),
+                             ["search", "winter food", "--backend", "opencli", *flags])
+    assert status == 0
+    assert commands == [("xiaohongshu", ["search", "winter food", "--limit", "5", *flags])]
