@@ -196,8 +196,11 @@ def _is_private_ip(value: str) -> bool:
     ip = _literal_ip(value)
     if ip is None:
         return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
     return any(
         (
+            not ip.is_global,
             ip.is_private,
             ip.is_loopback,
             ip.is_link_local,
