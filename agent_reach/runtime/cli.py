@@ -512,33 +512,40 @@ def _cmd_logout(args: Sequence[str]) -> int:
         ch, _ = _login_channel("logout", args)
     except _ArgError as exc:
         return _bad_input(None, "logout", str(exc))
-    removed = clear_session(ch.session) if ch.session else False
-    if ch.login_url:
-        from . import manage, state
-        browser.clear_site(manage.site_domains(ch))
-        # Retired per-site snapshots must not revive a login after logout.
-        legacy = state.root() / "sessions" / (ch.name + "-cloak")
-        if state.owned_path(legacy):
-            manage._remove(legacy)
-        def forget(saved):
-            saved["checks"].pop(ch.name, None)
-            saved.setdefault("session_reuse", {})[ch.name] = {"blocked": True, "at": state.now()}
-            saved.get("reuse_sources", {}).pop(ch.name, None)
-            saved.setdefault("session_migrations", {})[ch.name] = {"at": state.now(), "logged_out": True}
-            saved.setdefault("session_revisions", {})[ch.name] = state.now()
-        state.mutate(forget)
-        removed = True
-    if ch.logout_keys:
-        from agent_reach.config import Config
+    removed = False
+    try:
+        if ch.login_url:
+            from . import manage, state
+            browser.clear_site(manage.site_domains(ch))
+            # Retired per-site snapshots must not revive a login after logout.
+            legacy = state.root() / "sessions" / (ch.name + "-cloak")
+            if state.owned_path(legacy):
+                manage._remove(legacy)
+            removed = True
+        if ch.session and clear_session(ch.session):
+            removed = True
+        if ch.logout_keys:
+            from agent_reach.config import Config
 
-        cfg = Config()
-        for key in ch.logout_keys:
-            if cfg.get(key):
-                cfg.delete(key)
-                removed = True
-    if not ch.login_url:
-        from . import state
-        state.mutate(lambda data: data.setdefault("session_reuse", {}).__setitem__(ch.name, {"blocked": True, "at": state.now()}))
+            cfg = Config()
+            for key in ch.logout_keys:
+                if cfg.get(key):
+                    cfg.delete(key)
+                    removed = True
+        if ch.login_url:
+            from . import state
+            def forget(saved):
+                saved["checks"].pop(ch.name, None)
+                saved.setdefault("session_reuse", {})[ch.name] = {"blocked": True, "at": state.now()}
+                saved.get("reuse_sources", {}).pop(ch.name, None)
+                saved.setdefault("session_migrations", {})[ch.name] = {"at": state.now(), "logged_out": True}
+                saved.setdefault("session_revisions", {})[ch.name] = state.now()
+            state.mutate(forget)
+        else:
+            from . import state
+            state.mutate(lambda data: data.setdefault("session_reuse", {}).__setitem__(ch.name, {"blocked": True, "at": state.now()}))
+    except ReachError as err:
+        return _emit(envelope(channel=ch.name, action="logout", error=err))
     return _emit(envelope(channel=ch.name, action="logout", backend=ch.session or "config", items=[{"removed": removed}]))
 
 
