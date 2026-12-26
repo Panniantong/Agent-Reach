@@ -241,6 +241,50 @@ def test_cloak_launcher_shares_profile_and_keeps_bridge_off_proxy(home, monkeypa
                                 "bypass": "localhost,127.0.0.1,[::1]"}
 
 
+@pytest.mark.parametrize(
+    "raw_proxy, expected_proxy",
+    [
+        (
+            "http://proxy.example.com",
+            {"server": "http://proxy.example.com", "bypass": "localhost,127.0.0.1,[::1]"},
+        ),
+        (
+            "https://user:pass@proxy.corp.internal",
+            {
+                "server": "https://proxy.corp.internal",
+                "username": "user",
+                "password": "pass",
+                "bypass": "localhost,127.0.0.1,[::1]",
+            },
+        ),
+        (
+            "proxy.example.com",
+            {"server": "http://proxy.example.com", "bypass": "localhost,127.0.0.1,[::1]"},
+        ),
+        (
+            "socks5://[::1]",
+            {"server": "socks5://[::1]", "bypass": "localhost,127.0.0.1,[::1]"},
+        ),
+        (
+            "socks5://[::1]:1080",
+            {"server": "socks5://[::1]:1080", "bypass": "localhost,127.0.0.1,[::1]"},
+        ),
+    ],
+)
+def test_cloak_launcher_handles_proxy_without_explicit_port(home, monkeypatch, raw_proxy, expected_proxy):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from agent_reach.runtime import browser_watcher
+    context = SimpleNamespace(pages=[Mock()])
+    launch = Mock(return_value=context)
+    monkeypatch.setitem(sys.modules, "cloakbrowser", SimpleNamespace(launch_persistent_context=launch))
+    monkeypatch.setenv("REACH_BROWSER_PROXY", raw_proxy)
+    assert browser_watcher._launch_cloak("about:blank") is context
+    assert launch.call_args.kwargs["proxy"] == expected_proxy
+
+
 def test_migration_keeps_old_profile_and_restores_one_shared_destination(home, monkeypatch):
     binary = home / "cloak"
     binary.touch()
