@@ -83,9 +83,19 @@ def opencli_items(rows) -> list:
     from agent_reach.runtime.result import make_item, unix_to_iso
 
     if isinstance(rows, dict):
-        # OpenCLI 2.0 wraps rows as {ok, data: [...]}; an empty list means no rows, not one row.
+        # OpenCLI 2.0 wraps results as {ok, data: ...}; unwrap envelope keys without
+        # dropping single-object dicts or treating empty/null envelopes as a row.
         listed = next((rows[k] for k in ("items", "data") if isinstance(rows.get(k), list)), None)
-        rows = listed if listed is not None else (rows.get("items") or rows.get("data") or [rows])
+        if listed is not None:
+            rows = listed
+        elif "items" in rows or "data" in rows:
+            payload = next(
+                (rows[k] for k in ("items", "data") if isinstance(rows.get(k), dict) and rows[k]),
+                None,
+            )
+            rows = [payload] if payload is not None else []
+        else:
+            rows = [rows] if rows else []
     items = []
     for r in rows if isinstance(rows, list) else []:
         if not isinstance(r, dict):
