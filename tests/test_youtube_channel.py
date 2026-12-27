@@ -512,4 +512,9 @@ def test_read_skips_chapter_block_when_description_lists_them():
 
     chapters = [{"title": "Intro", "start_time": 0}, {"title": "Main", "start_time": 75}]
     assert _lists_chapters("0:00 Intro\n1:15 Main", chapters)
+    assert _lists_chapters("Chapters\n- 00:00 - Intro\n- (01:15) main", chapters)
     assert not _lists_chapters("A video about things", chapters)
+    # Times that only contain a chapter's, times without the titles, and half a list.
+    assert not _lists_chapters("Intro: started at 10:00.\nMain part stopped at 11:15.", chapters)
+    assert not _lists_chapters("Doors at 0:00, music from 1:15", chapters)
+    assert not _lists_chapters("0:00 Intro", chapters)

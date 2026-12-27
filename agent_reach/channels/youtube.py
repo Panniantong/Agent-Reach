@@ -29,6 +29,7 @@ _VTT_TIME_RE = re.compile(
     r"(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}(?:[ \t]|$)"
 )
 _TAG_RE = re.compile(r"<[^>]+>")
+_CLOCK_RE = re.compile(r"(?<![\d:])(?:\d{1,2}:)?\d{1,2}:\d{2}(?![\d:])")
 _DEFAULT_LANGS = "zh-Hans,zh,en,en-orig"
 _RAW_KEYS = ("id", "duration", "view_count", "like_count", "channel_id", "tags", "categories")
 
@@ -247,9 +248,25 @@ def _chapters(info: dict) -> list:
 
 
 def _lists_chapters(description, chapters: list) -> bool:
-    """YouTube builds chapters from timestamps in the description; don't repeat them."""
-    text = str(description or "")
-    return all(_clock(c["start_time"]) in text for c in chapters[:3])
+    """Whether every chapter has a description line with its time and title.
+
+    YouTube builds chapters from such lines; don't repeat them.
+    """
+    lines = [
+        ({_seconds(t) for t in _CLOCK_RE.findall(line)}, line.casefold())
+        for line in str(description or "").splitlines()
+    ]
+    return all(
+        any(c["start_time"] in times and c["title"].casefold() in line for times, line in lines)
+        for c in chapters
+    )
+
+
+def _seconds(clock: str) -> int:
+    total = 0
+    for part in clock.split(":"):
+        total = total * 60 + int(part)
+    return total
 
 
 class YouTubeChannel(Channel):
