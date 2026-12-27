@@ -193,6 +193,10 @@ def _cmd_read(args: Sequence[str]) -> int:
         ns = parser.parse_args(list(args))
     except _ArgError as exc:
         return _bad_input(None, "read", f"{exc}; usage: agent-reach read <url>")
+    # Channels match on the host, which urlsplit only finds after a scheme.
+    ns.url = ns.url.strip()
+    if "://" not in ns.url:
+        ns.url = f"https://{ns.url}"
     readers = [ch for ch in unified_channels() if find_action(ch, "read")]
     specific = [ch for ch in readers if ch.name != "web"]
     target = next((ch for ch in specific if ch.can_handle(ns.url)), None)
