@@ -135,6 +135,10 @@ def test_fixed_domain_channels_reject_suffix_lookalikes_and_userinfo(
         "https://github.com/yt-dlp/yt-dlp/releases/tag/2024.12.13",
         "https://api.github.com/repos/openai/openai-python",
         "https://gist.github.com/octocat/123456",
+        "https://github.com/trending/python",
+        "https://github.com/topics/python",
+        "https://github.com/sponsors/octocat",
+        "https://github.com/marketplace/actions",
     ],
 )
 def test_github_can_handle_rejects_unreadable_github_pages(url):

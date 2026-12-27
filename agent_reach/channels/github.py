@@ -110,6 +110,13 @@ def _repo_item(repo: dict, readme: str | None = None) -> dict:
     )
 
 
+#: First path segments of GitHub's own pages; none of them is an account that can own a repo.
+_SITE_PAGES = frozenset({
+    "about", "apps", "collections", "enterprise", "events", "features", "marketplace", "orgs",
+    "resources", "settings", "site", "solutions", "sponsors", "topics", "trending", "users",
+})
+
+
 class GitHubChannel(Channel):
     name = "github"
     description = "GitHub 仓库和代码"
@@ -141,12 +148,13 @@ class GitHubChannel(Channel):
         if not host_matches(url, "github.com"):
             return False
         # Only claim URLs the read backend can parse. File, tree, release and
-        # PR-files pages are GitHub pages the web channel can render instead.
+        # PR-files pages are GitHub pages the web channel can render instead,
+        # and so are two-segment site pages such as /trending/python.
         try:
-            _parse_target(url)
+            owner, _, _ = _parse_target(url)
         except ReachError:
             return False
-        return True
+        return owner.lower() not in _SITE_PAGES
 
     # ── unified entry backends ──
 
