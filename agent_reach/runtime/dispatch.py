@@ -26,8 +26,31 @@ from .result import (
 
 DEFAULT_TIMEOUT = 30.0
 BROWSER_SEARCH_INTERVAL = 10.0
+_DEFAULT_BROWSER_SEARCH_INTERVAL = BROWSER_SEARCH_INTERVAL
+#: Stricter per-site search spacing for platforms with tight session search quotas.
+CHANNEL_SEARCH_INTERVALS = {
+    "twitter": 20.0,
+    "linkedin": 15.0,
+}
 BACKEND_PAUSE_SECONDS = {TIMEOUT: 60, UPSTREAM_BROKEN: 120, NEED_SETUP: 60}
 RATE_LIMIT_SECONDS = 3600
+_DEFAULT_RATE_LIMIT_SECONDS = RATE_LIMIT_SECONDS
+#: Per-site cooldown overrides (Twitter/X search quotas typically reset in 15–30 min).
+CHANNEL_RATE_LIMIT_SECONDS = {
+    "twitter": 1800,
+}
+
+
+def _search_interval(channel: str) -> float:
+    if BROWSER_SEARCH_INTERVAL != _DEFAULT_BROWSER_SEARCH_INTERVAL:
+        return BROWSER_SEARCH_INTERVAL
+    return CHANNEL_SEARCH_INTERVALS.get(channel, BROWSER_SEARCH_INTERVAL)
+
+
+def _rate_limit_seconds(channel: str) -> float:
+    if RATE_LIMIT_SECONDS != _DEFAULT_RATE_LIMIT_SECONDS:
+        return RATE_LIMIT_SECONDS
+    return CHANNEL_RATE_LIMIT_SECONDS.get(channel, RATE_LIMIT_SECONDS)
 
 
 def find_action(channel: Channel, name: str) -> Optional[Action]:
@@ -93,9 +116,10 @@ def _fingerprint(channel: Channel) -> Optional[str]:
 def cooldown(channel: str) -> Optional[dict]:
     """A confirmed platform rate limit applies to every entry point and backend."""
     saved = state.load()
+    limit_seconds = _rate_limit_seconds(channel)
     for failure in (saved.get("cooldowns", {}).get(channel, {}),
                     saved.get("setup_failures", {}).get(channel, {})):
-        left = RATE_LIMIT_SECONDS - state.age_seconds(failure.get("at"))
+        left = limit_seconds - state.age_seconds(failure.get("at"))
         if failure.get("code") == RATE_LIMITED and left > 0:
             return {"code": RATE_LIMITED, "message": failure.get("message") or "Rate limited",
                     "retry_after_seconds": max(1, int(left))}
@@ -138,7 +162,7 @@ def _pace_browser(channel: str, action: str, clock: Clock) -> None:
     with wait_lock(f"pace:{channel}", wait=max(0.0, clock.remaining())):
         last = state.load().get("request_starts", {}).get(channel)
         age = max(0, time.time() - last) if isinstance(last, (int, float)) else state.age_seconds(last)
-        wait = BROWSER_SEARCH_INTERVAL - age
+        wait = _search_interval(channel) - age
         if wait > 0:
             if wait >= clock.remaining():
                 raise ReachError(TIMEOUT, "Search pacing exceeds the remaining timeout; retry later")

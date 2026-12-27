@@ -6,8 +6,11 @@ extension + local daemon. Agent Reach uses one shared, Reach-owned browser profi
 """
 
 import json
+import time
 
 OPENCLI_EXTENSION_ID = "ildkmabpimmkaediidaifkhjpohdnifk"
+_DETACH_RETRY_DELAY = 1.5
+_DETACH_RETRY_MIN_REMAINING = 10.0
 OPENCLI_EXTENSION_URL = (
     f"https://chromewebstore.google.com/detail/opencli/{OPENCLI_EXTENSION_ID}"
 )
@@ -56,26 +59,61 @@ def _opencli_error(text: str, login_hint: str):
     return ReachError(UPSTREAM_BROKEN, message, hint=upstream_hint)
 
 
+def _is_transient_detach(err) -> bool:
+    """True only for mid-command Chrome debugger detach (never user cancellation or risk blocks)."""
+    from agent_reach.runtime.result import UPSTREAM_BROKEN
+
+    if getattr(err, "code", None) != UPSTREAM_BROKEN:
+        return False
+    low = str(getattr(err, "message", "") or "").lower()
+    if "cancelled by the user" in low or "canceled by the user" in low:
+        return False
+    return "detached while handling command" in low
+
+
 def opencli_call(site: str, args, *, timeout: float, login_hint: str = ""):
-    """One bounded command, using an explicit existing browser binding. No retry."""
+    """One bounded read-only command via the dedicated browser binding.
+
+    Retries at most once on a transient Chrome debugger detach (e.g. SPA
+    redirect while attaching) if sufficient timeout budget remains. Never
+    retries auth, rate-limit, platform-block, or timeout failures.
+    """
     from agent_reach.runtime.browser_binding import environment
     from agent_reach.runtime.run import CommandFailed, run_cmd
 
+    deadline = time.monotonic() + float(timeout)
     env = environment(site)
     argv = ["opencli", site, *args, "-f", "json"]
-    try:
-        out = run_cmd(argv, timeout=timeout, env=env)
-    except CommandFailed as exc:
-        raise _opencli_error(exc.stdout or exc.stderr, login_hint) from None
-    try:
-        data = json.loads(out)
-    except ValueError:
-        raise _opencli_error(out, login_hint) from None
-    if isinstance(data, dict) and data.get("ok") is False:
-        raise _opencli_error(out, login_hint)
-    from agent_reach.runtime import browser
-    browser.save_session()
-    return data
+    for attempt in range(2):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            from agent_reach.runtime.result import TIMEOUT, ReachError
+            raise ReachError(TIMEOUT, "upstream did not answer in time")
+        try:
+            out = run_cmd(argv, timeout=remaining, env=env)
+        except CommandFailed as exc:
+            err = _opencli_error(exc.stdout or exc.stderr, login_hint)
+            if attempt == 0 and _is_transient_detach(err) and (deadline - time.monotonic()) > _DETACH_RETRY_MIN_REMAINING:
+                time.sleep(_DETACH_RETRY_DELAY)
+                continue
+            raise err from None
+        try:
+            data = json.loads(out)
+        except ValueError:
+            err = _opencli_error(out, login_hint)
+            if attempt == 0 and _is_transient_detach(err) and (deadline - time.monotonic()) > _DETACH_RETRY_MIN_REMAINING:
+                time.sleep(_DETACH_RETRY_DELAY)
+                continue
+            raise err from None
+        if isinstance(data, dict) and data.get("ok") is False:
+            err = _opencli_error(out, login_hint)
+            if attempt == 0 and _is_transient_detach(err) and (deadline - time.monotonic()) > _DETACH_RETRY_MIN_REMAINING:
+                time.sleep(_DETACH_RETRY_DELAY)
+                continue
+            raise err
+        from agent_reach.runtime import browser
+        browser.save_session()
+        return data
 
 
 def opencli_items(rows) -> list:

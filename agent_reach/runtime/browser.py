@@ -178,8 +178,13 @@ _ACTIVITY = """(() => {
 })()"""
 
 
-def observe_activity() -> None:
-    """Poll trusted human input and remember origins for later site-only logout."""
+def observe_activity(*, poll_input: bool = True) -> None:
+    """Remember visited origins and (when interactive) poll trusted human input.
+
+    In headless mode there is no human pointer/keyboard input; skipping the
+    page-level ``Runtime.evaluate`` avoids periodic CDP debugger contention
+    with OpenCLI's extension.
+    """
     from . import cdp
     origins = set(_load_state().get("visited_origins", []))
     before = set(origins)
@@ -189,6 +194,8 @@ def observe_activity() -> None:
         parsed = urllib.parse.urlsplit(target.get("url", ""))
         if parsed.scheme in {"http", "https"} and parsed.netloc:
             origins.add(f"{parsed.scheme}://{parsed.netloc}")
+        if not poll_input:
+            continue
         result = cdp.call("Runtime.evaluate", {"expression": _ACTIVITY, "returnByValue": True},
                           target_id=target.get("id")) or {}
         value = result.get("result", {}).get("value")

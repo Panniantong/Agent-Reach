@@ -97,6 +97,9 @@ def _launch_cloak(url: str, *, headless: bool = True):
     return ctx
 
 
+HEADLESS_SAVE_INTERVAL = 30.0
+
+
 def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[str] = None,
           chrome: Optional[str] = None, cloak: bool = False, headless: bool = True) -> str:
     """Run until the browser is gone. Returns why it stopped."""
@@ -127,6 +130,7 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
                     browser.open_url(launch)
         browser.update_state(bridge_pid=bridge_proc.pid if bridge_proc else None, bridge_note=None)
         began = time.time()
+        last_saved = 0.0
 
         def gone() -> bool:
             if conn is not None:
@@ -138,8 +142,17 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
                 return "browser closed"
             if bridge_proc is not None and bridge_proc.poll() is not None:
                 return "owned Bridge exited; browser closed with it"
-            browser.observe_activity()
-            browser.save_session()
+            effective_headless = headless if launch is not None else bool(browser._load_state().get("headless", headless))
+            if effective_headless:
+                browser.observe_activity(poll_input=False)
+                now_ts = time.monotonic()
+                if now_ts - last_saved >= HEADLESS_SAVE_INTERVAL:
+                    browser.save_session()
+                    last_saved = now_ts
+            else:
+                browser.observe_activity()
+                browser.save_session()
+                last_saved = time.monotonic()
             used = max(began, browser.last_used() or 0.0)
             left = used + idle - time.time()
             if left <= 0:
