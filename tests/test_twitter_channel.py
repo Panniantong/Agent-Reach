@@ -193,3 +193,15 @@ def test_bad_json_is_upstream_broken():
         with pytest.raises(ReachError) as exc:
             tw._get_syndication("20", 5)
     assert exc.value.code == UPSTREAM_BROKEN
+
+
+@pytest.mark.parametrize("backend,expected", [
+    (None, "twitter"), ("x-embed", "twitter"), ("jina", "twitter"), ("exa", "web"),
+])
+def test_read_sends_an_explicit_exa_backend_to_the_web_channel(monkeypatch, capsys, backend, expected):
+    from agent_reach.runtime import cli
+
+    monkeypatch.setattr(cli, "run_action", lambda ch, action, params, **kwargs: {"ok": True, "channel": ch.name})
+    argv = ["read", "https://x.com/jack/status/20"] + (["--backend", backend] if backend else [])
+    assert cli.main(argv) == 0
+    assert json.loads(capsys.readouterr().out)["channel"] == expected

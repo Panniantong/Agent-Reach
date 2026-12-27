@@ -181,7 +181,9 @@ def _cmd_read(args: Sequence[str]) -> int:
     readers = [ch for ch in unified_channels() if find_action(ch, "read")]
     specific = [ch for ch in readers if ch.name != "web"]
     target = next((ch for ch in specific if ch.can_handle(ns.url)), None)
-    if target is not None and target.name == "reddit" and ns.backend in ("jina", "exa"):
+    # Backends that only the web channel has for these links.
+    web_backends = {"reddit": ("jina", "exa"), "twitter": ("exa",)}
+    if target is not None and ns.backend in web_backends.get(target.name, ()):
         target = next((ch for ch in readers if ch.name == "web"), None) or target
     target = target or next((ch for ch in readers if ch.name == "web"), None)
     if target is None:
