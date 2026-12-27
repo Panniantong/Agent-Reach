@@ -26,6 +26,7 @@ def _opencli_error(text: str, login_hint: str):
     import yaml
 
     from agent_reach.runtime.result import (
+        BAD_INPUT,
         NEED_LOGIN,
         PLATFORM_BLOCKED,
         RATE_LIMITED,
@@ -43,6 +44,8 @@ def _opencli_error(text: str, login_hint: str):
     code = str(err.get("code", "")).upper()
     message = str(err.get("message", "") or text.strip() or "OpenCLI failed")[:500]
     upstream_hint = str(err.get("help") or err.get("hint") or "").strip() or None
+    if code == "ARGUMENT":  # OpenCLI refused the arguments before opening the site
+        return ReachError(BAD_INPUT, message, hint=upstream_hint)
     low = message.lower()
     if any(w in low for w in ("环境异常", "环境存在异常", "browser environment", "captcha", "验证码", "安全验证", "account_risk")) or code in {"ACCOUNT_RISK", "CAPTCHA_REQUIRED"}:
         return ReachError(PLATFORM_BLOCKED, message, hint=upstream_hint)

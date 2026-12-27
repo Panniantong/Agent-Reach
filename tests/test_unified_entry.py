@@ -691,6 +691,7 @@ def test_retired_commands_are_rejected_without_starting_any_service(argv, monkey
         ("ok: false\nerror:\n  code: AUTH_REQUIRED\n  message: 'Not logged into x.com'\n", "NEED_LOGIN"),
         ("ok: false\nerror:\n  code: COMMAND_EXEC\n  message: 'Pre-navigation to https://x.com failed: Navigation rejected.'\n", "UPSTREAM_BROKEN"),
         ("ok: false\nerror:\n  code: COMMAND_EXEC\n  message: 'TypeError: Failed to fetch'\n", "UPSTREAM_BROKEN"),
+        ("ok: false\nerror:\n  code: ARGUMENT\n  message: 'xiaohongshu note now requires a full signed URL'\n", "BAD_INPUT"),
     ],
 )
 def test_opencli_errors_map_to_unified_codes(yaml_text, code):
