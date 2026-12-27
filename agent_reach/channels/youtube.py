@@ -68,6 +68,13 @@ def _run_ytdlp(args: list, timeout: float, cwd=None) -> str:
         err = exc.stderr.lower()
         if any(s in err for s in ("video unavailable", "private video", "has been removed", "does not exist")):
             raise ReachError(NOT_FOUND, exc.message) from None
+        if "confirm your age" in err:
+            raise ReachError(
+                PLATFORM_BLOCKED,
+                "this video is age-restricted; YouTube shows it only to signed-in adults",
+                hint="Do not retry: Agent Reach has no YouTube login. Tell the user the video is age-restricted "
+                     "and that they can open it in their own browser. Other videos are not affected.",
+            ) from None
         if "sign in to confirm" in err or "not a bot" in err:
             raise ReachError(
                 PLATFORM_BLOCKED,

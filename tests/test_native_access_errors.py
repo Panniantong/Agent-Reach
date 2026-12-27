@@ -66,6 +66,19 @@ def test_youtube_bot_challenge_does_not_instruct_a_login(monkeypatch):
     assert exc.value.code == "PLATFORM_BLOCKED"
 
 
+def test_youtube_age_restriction_is_not_reported_as_a_bot_challenge(monkeypatch):
+    def restricted(*a, **k):
+        raise CommandFailed("UPSTREAM_BROKEN", "yt-dlp exited 1", stderr=(
+            "ERROR: [youtube] HtVdAasjOgU: Sign in to confirm your age. "
+            "Use --cookies-from-browser or --cookies for the authentication."))
+    monkeypatch.setattr(youtube, "run_cmd", restricted)
+    with pytest.raises(ReachError) as exc:
+        youtube._run_ytdlp([], 5)
+    assert exc.value.code == "PLATFORM_BLOCKED"
+    assert "age-restricted" in exc.value.message and "age-restricted" in exc.value.hint
+    assert "verification challenge" not in exc.value.hint
+
+
 def test_bilibili_subtitles_without_login_ask_for_login(monkeypatch, tmp_path):
     from agent_reach.channels import bilibili
     from agent_reach.runtime import sessions
