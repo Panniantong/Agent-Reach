@@ -27,6 +27,7 @@ _TARGET_RE = re.compile(
     r"^(?:https?://(?:www\.)?github\.com(?::\d+)?/)?([\w.-]+)/([\w.-]+?)(?:\.git)?"
     r"(?:/(?:issues|pull)/(\d+))?/?(?:[?#].*)?$"
 )
+_SHORTHAND_RE = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 _README_MAX_CHARS = 50_000
 
 _GH_READ_ONLY_ENV = {
@@ -40,8 +41,9 @@ _GH_READ_ONLY_ENV = {
 
 
 def _parse_target(target: str):
-    """owner/repo, a repo link, or an issue/PR link → (owner, repo, number|None)."""
-    m = _TARGET_RE.match(str(target).strip())
+    """owner/repo, owner/repo#123, a repo link, or an issue/PR link → (owner, repo, number|None)."""
+    # GitHub's own owner/repo#123 form: without this the number is dropped as a URL fragment.
+    m = _TARGET_RE.match(_SHORTHAND_RE.sub(r"\1/issues/\2", str(target).strip()))
     if not m:
         raise ReachError(BAD_INPUT, "target must be owner/repo or a github.com repo/issue/PR link")
     owner, repo, number = m.groups()
