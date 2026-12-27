@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""YouTube — video info, search, subtitles (yt-dlp) and Whisper transcription."""
+"""YouTube — video info, search, subtitles, comments (yt-dlp) and Whisper transcription."""
 
 import html
 import json
@@ -8,6 +8,7 @@ import re
 import shutil
 import sys
 import time
+from urllib.parse import parse_qs, urlsplit
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
@@ -17,6 +18,7 @@ from agent_reach.runtime.result import (
     TIMEOUT,
     ReachError,
     make_item,
+    unix_to_iso,
 )
 from agent_reach.runtime.run import CommandFailed, run_cmd
 from agent_reach.utils.paths import private_temporary_directory
@@ -31,6 +33,8 @@ _VTT_TIME_RE = re.compile(
 _TAG_RE = re.compile(r"<[^>]+>")
 _DEFAULT_LANGS = "zh-Hans,zh,en,en-orig"
 _RAW_KEYS = ("id", "duration", "view_count", "like_count", "channel_id", "tags", "categories")
+_MAX_COMMENTS = 100
+_COMMENT_SORTS = ("top", "new")
 
 
 def ytdlp_tls_args() -> list:
@@ -59,6 +63,30 @@ def _video_url(target: str) -> str:
     if host_matches(candidate, "youtube.com", "youtu.be"):
         return candidate
     raise ReachError(BAD_INPUT, "target must be a YouTube link or 11-character video id")
+
+
+def _single_video_url(target: str) -> str:
+    """The plain watch link of the one video `target` names.
+
+    yt-dlp's --no-playlist only helps when the link also names a video. A playlist or
+    channel link would go through every video in it.
+    """
+    from agent_reach.utils.url import host_matches
+
+    url = _video_url(target)
+    parts = urlsplit(url)
+    path = [p for p in parts.path.split("/") if p]
+    video_id = ""
+    if host_matches(url, "youtu.be"):
+        video_id = path[0] if path else ""
+    elif path == ["watch"]:
+        video_id = parse_qs(parts.query).get("v", [""])[0]
+    elif len(path) > 1 and path[0] in ("shorts", "live", "embed", "v"):
+        video_id = path[1]
+    # /embed/videoseries?list=... is a playlist, and "videoseries" has 11 characters too.
+    if not _VIDEO_ID_RE.fullmatch(video_id) or video_id == "videoseries":
+        raise ReachError(BAD_INPUT, "comments needs a link to one video, not a playlist or channel")
+    return f"https://www.youtube.com/watch?v={video_id}"
 
 
 def _run_ytdlp(args: list, timeout: float, cwd=None) -> str:
@@ -227,6 +255,18 @@ class YouTubeChannel(Channel):
             live_test={"target": "https://www.youtube.com/watch?v=jNQXAC9IVRw"},
         ),
         Action(
+            "comments",
+            "Top-level comments of a video (no replies); sort by top or new",
+            (
+                Param("target", "video link or id"),
+                Param("limit", f"max comments (1..{_MAX_COMMENTS})", required=False, type=int, default=20),
+                Param("sort", "top (default) or new", required=False, default="top"),
+            ),
+            (("yt-dlp", "_ytdlp_comments"),),
+            live_test={"target": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "limit": 3},
+            timeout=120,
+        ),
+        Action(
             "transcribe",
             "Speech-to-text of a video's audio (uses Groq/OpenAI Whisper quota)",
             (Param("target", "video link or id"),),
@@ -309,6 +349,50 @@ class YouTubeChannel(Channel):
             with open(os.path.join(tmp, files[0]), encoding="utf-8", errors="replace") as fh:
                 text = vtt_to_text(fh.read())
         return [make_item(title=info.get("title"), url=url, text=text, raw={"lang": code})]
+
+    def validate_params(self, action, params):
+        if action == "comments":
+            if params["sort"] not in _COMMENT_SORTS:
+                raise ReachError(BAD_INPUT, "sort must be 'top' or 'new'")
+            if not 1 <= params["limit"] <= _MAX_COMMENTS:
+                raise ReachError(BAD_INPUT, f"limit must be between 1 and {_MAX_COMMENTS}")
+
+    def _ytdlp_comments(self, *, target: str, limit: int, sort: str, timeout: float) -> list:
+        self.validate_params("comments", {"limit": limit, "sort": sort})
+        url = _single_video_url(target)
+        # max_comments=<total>,<parents>,<replies>,<replies per thread>: ask for top-level only.
+        extractor_args = f"youtube:max_comments={limit},{limit},0,0;comment_sort={sort}"
+        out = _run_ytdlp(
+            ["--dump-json", "--skip-download", "--no-playlist", "--write-comments",
+             "--extractor-args", extractor_args, url],
+            timeout,
+        )
+        info = json.loads(out.splitlines()[-1])
+        video_id = info.get("id")
+        items = []
+        for c in info.get("comments") or []:
+            if c.get("parent") not in (None, "root"):
+                continue
+            cid = c.get("id")
+            items.append(
+                make_item(
+                    url=f"https://www.youtube.com/watch?v={video_id}&lc={cid}" if video_id and cid else None,
+                    author=c.get("author"),
+                    published_at=unix_to_iso(c.get("timestamp")),
+                    text=c.get("text"),
+                    raw={
+                        "id": cid,
+                        "video_id": video_id,
+                        "like_count": c.get("like_count"),
+                        "is_pinned": c.get("is_pinned"),
+                        "author_is_uploader": c.get("author_is_uploader"),
+                        # YouTube only says "7 years ago"; yt-dlp turns that into a timestamp.
+                        "time_text": c.get("_time_text"),
+                        "timestamp_approximate": c.get("timestamp") is not None,
+                    },
+                )
+            )
+        return items[:limit]
 
     def _whisper_transcribe(self, *, target: str, timeout: float) -> list:
         from agent_reach.transcribe import NoProviderConfigured, TranscribeError
