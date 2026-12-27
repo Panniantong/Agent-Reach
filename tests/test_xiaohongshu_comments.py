@@ -35,6 +35,18 @@ def test_opencli_comments_keep_replies_and_explicit_scope(monkeypatch):
     assert all(r["raw"]["exhaustive"] is False for r in result["items"])
     assert calls == [["comments", NOTE, "--limit", "1", "--with-replies", "true"]]
 
+
+def test_comments_accept_the_link_the_app_shares(monkeypatch):
+    from agent_reach.channels import xiaohongshu
+    calls = []
+    monkeypatch.setattr(xiaohongshu, "opencli_call",
+                        lambda site, args, **k: calls.append(args) or [{"author": "A", "text": "hi"}])
+    shared = "https://www.xiaohongshu.com/discovery/item/abc123?source=webshare&xsec_token=test"
+    result = run_action(XiaoHongShuChannel(), "comments", {"target": shared}, only_backend="opencli")
+    assert result["ok"], result["error"]
+    assert calls[0][:2] == ["comments", shared]
+
+
 @pytest.mark.parametrize("output", [{"ok": True, "data": []}, {"items": []}],
                          ids=["OpenCLI 2.0 empty data", "empty items"])
 def test_empty_opencli_envelope_is_not_a_fake_row(monkeypatch, output):

@@ -109,7 +109,7 @@ class XiaoHongShuChannel(Channel):
             parsed = urlsplit(str(target).strip())
             if (not host_matches(str(target).strip(), "xiaohongshu.com") or parsed.scheme != "https"
                     or parsed.username or parsed.password or parsed.port not in (None, 443)
-                    or not re.fullmatch(r"/(?:explore|search_result)/[A-Za-z0-9_-]+", parsed.path)):
+                    or not re.fullmatch(r"/(?:explore|search_result|discovery/item)/[A-Za-z0-9_-]+", parsed.path)):
                 raise ValueError("Expected a direct note URL")
         except (ValueError, TypeError):
             raise ReachError(BAD_INPUT, "target must be a direct Xiaohongshu note URL") from None
