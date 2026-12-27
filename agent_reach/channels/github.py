@@ -29,6 +29,8 @@ _TARGET_RE = re.compile(
 )
 _README_MAX_CHARS = 50_000
 
+_REJECTED = "GitHub rejected this query (HTTP 422): bad search syntax, or a user/repo in it that does not exist"
+
 _GH_READ_ONLY_ENV = {
     # gh 2.92 creates ~/.local/state/gh/device-id even for `--version` unless
     # telemetry is disabled. These are documented gh environment controls.
@@ -63,6 +65,8 @@ def _gh_get(path: str, timeout: float, accept: str = "application/vnd.github+jso
         err = exc.stderr.lower()
         if "http 404" in err or "not found" in err:
             raise ReachError(NOT_FOUND, exc.message) from None
+        if "http 422" in err:
+            raise ReachError(BAD_INPUT, _REJECTED) from None
         if "gh auth login" in err or "authentication" in err:
             raise ReachError(NEED_SETUP, "gh has no usable credentials; try the public GitHub API") from None
         if "rate limit" in err:
@@ -85,6 +89,8 @@ def _api_get(path: str, timeout: float, accept: str = "application/vnd.github+js
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             raise ReachError(NOT_FOUND, "GitHub API returned HTTP 404") from None
+        if exc.code == 422:
+            raise ReachError(BAD_INPUT, _REJECTED) from None
         if exc.code == 429 or (exc.code == 403 and (
             exc.headers.get("X-RateLimit-Remaining") == "0" or exc.headers.get("Retry-After")
         )):

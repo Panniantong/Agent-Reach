@@ -32,6 +32,27 @@ def test_github_403_requires_rate_limit_evidence(monkeypatch, headers, code):
     assert exc.value.code == code
 
 
+@pytest.mark.parametrize("backend", ["gh", "github-api"])
+def test_github_422_is_bad_input_and_does_not_pause_search(monkeypatch, backend):
+    good = json.dumps({"items": [{"full_name": "owner/repo", "html_url": "https://github.com/owner/repo"}]})
+
+    def rejected_by_gh(*a, **k):
+        raise CommandFailed("UPSTREAM_BROKEN", "gh exited 1", stderr="gh: Validation Failed (HTTP 422)")
+
+    def rejected_by_api(*a, **k):
+        raise urllib.error.HTTPError("https://api.github.com/search", 422, "Unprocessable Entity", {}, None)
+
+    monkeypatch.setattr(github, "run_cmd", rejected_by_gh)
+    monkeypatch.setattr(github, "http_request", rejected_by_api)
+    out = run_action(github.GitHubChannel(), "search", {"query": "user:no-such-user"}, only_backend=backend)
+    assert out["error"]["code"] == "BAD_INPUT"
+
+    monkeypatch.setattr(github, "run_cmd", lambda *a, **k: good)
+    monkeypatch.setattr(github, "http_request", lambda *a, **k: good.encode())
+    out = run_action(github.GitHubChannel(), "search", {"query": "repo"})
+    assert out["ok"] and out["backend"] == "gh"
+
+
 def _http_error(code, body):
     import io
     return urllib.error.HTTPError("https://xueqiu.com/test", code, "x", {}, io.BytesIO(body))
