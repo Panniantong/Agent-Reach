@@ -228,6 +228,15 @@ def test_read_allows_public_literal_addresses(url):
     mock_open.assert_called_once()
 
 
+def test_read_percent_encodes_non_ascii_urls_and_leaves_ascii_unchanged():
+    channel = WebChannel()
+    with patch("urllib.request.urlopen", return_value=_resp()) as mock_open:
+        channel.read("https://zh.wikipedia.org/wiki/上海?a=%20b&c={x}")
+    assert mock_open.call_args.args[0].full_url == (
+        "https://r.jina.ai/https://zh.wikipedia.org/wiki/%E4%B8%8A%E6%B5%B7?a=%20b&c={x}"
+    )
+
+
 def test_read_accepts_response_at_exact_size_limit():
     channel = WebChannel()
     response = _resp(b"x" * _MAX_RESPONSE_BYTES)
