@@ -8,7 +8,7 @@ import re
 import shutil
 import sys
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
@@ -63,6 +63,30 @@ def _video_url(target: str) -> str:
     if host_matches(candidate, "youtube.com", "youtu.be"):
         return candidate
     raise ReachError(BAD_INPUT, "target must be a YouTube link or 11-character video id")
+
+
+def _single_video_url(target: str) -> str:
+    """The plain watch link of the one video `target` names.
+
+    yt-dlp's --no-playlist only helps when the link also names a video. A playlist or
+    channel link would go through every video in it.
+    """
+    from agent_reach.utils.url import host_matches
+
+    url = _video_url(target)
+    parts = urlsplit(url)
+    path = [p for p in parts.path.split("/") if p]
+    video_id = ""
+    if host_matches(url, "youtu.be"):
+        video_id = path[0] if path else ""
+    elif path == ["watch"]:
+        video_id = parse_qs(parts.query).get("v", [""])[0]
+    elif len(path) > 1 and path[0] in ("shorts", "live", "embed", "v"):
+        video_id = path[1]
+    # /embed/videoseries?list=... is a playlist, and "videoseries" has 11 characters too.
+    if not _VIDEO_ID_RE.fullmatch(video_id) or video_id == "videoseries":
+        raise ReachError(BAD_INPUT, "comments needs a link to one video, not a playlist or channel")
+    return f"https://www.youtube.com/watch?v={video_id}"
 
 
 def _run_ytdlp(args: list, timeout: float, cwd=None) -> str:
@@ -335,10 +359,8 @@ class YouTubeChannel(Channel):
 
     def _ytdlp_comments(self, *, target: str, limit: int, sort: str, timeout: float) -> list:
         self.validate_params("comments", {"limit": limit, "sort": sort})
+        url = _single_video_url(target)
         # max_comments=<total>,<parents>,<replies>,<replies per thread>: ask for top-level only.
-        url = _video_url(target)
-        if urlsplit(url).path.rstrip("/") == "/playlist":
-            raise ReachError(BAD_INPUT, "comments needs a video link, not a playlist")
         extractor_args = f"youtube:max_comments={limit},{limit},0,0;comment_sort={sort}"
         out = _run_ytdlp(
             ["--dump-json", "--skip-download", "--no-playlist", "--write-comments",

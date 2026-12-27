@@ -429,8 +429,22 @@ def test_comments_keep_youtube_relative_time(monkeypatch):
 def test_comments_stay_on_one_video_and_refuse_playlists(monkeypatch):
     _, calls = _run_comments(monkeypatch, [], {"target": "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1"})
     assert "--no-playlist" in calls[0]
-    result, calls = _run_comments(monkeypatch, [], {"target": "https://www.youtube.com/playlist?list=PL1"})
-    assert result["error"]["code"] == "BAD_INPUT" and calls == []
+    for link in ("playlist?list=PL1", "watch?list=PL1", "watch?v=&list=PL1", "embed/videoseries?list=PL1", "@jawed"):
+        result, calls = _run_comments(monkeypatch, [], {"target": f"https://www.youtube.com/{link}"})
+        assert result["error"]["code"] == "BAD_INPUT" and calls == [], link
+
+
+@pytest.mark.parametrize("target", [
+    "jNQXAC9IVRw",
+    "https://youtu.be/jNQXAC9IVRw?t=5",
+    "m.youtube.com/watch?list=PL1&v=jNQXAC9IVRw",
+    "https://www.youtube.com/shorts/jNQXAC9IVRw",
+    "https://www.youtube.com/live/jNQXAC9IVRw?feature=share",
+    "https://www.youtube.com/embed/jNQXAC9IVRw",
+])
+def test_comments_ask_for_the_video_the_link_names(monkeypatch, target):
+    result, calls = _run_comments(monkeypatch, [], {"target": target})
+    assert result["ok"] and calls[0][-1] == "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 
 
 def test_comments_pass_limit_and_sort_to_ytdlp(monkeypatch):
