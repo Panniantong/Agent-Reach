@@ -3,6 +3,8 @@ name: ci
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -19,6 +21,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+        with:
+          persist-credentials: false
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -43,6 +47,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+        with:
+          persist-credentials: false
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -68,6 +74,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+        with:
+          persist-credentials: false
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -131,6 +139,7 @@ jobs:
         with:
           fetch-depth: 0
 
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
