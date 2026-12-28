@@ -49,6 +49,19 @@ def _ytdlp_argv(*args: str) -> list:
     return [sys.executable, "-m", "yt_dlp", "--no-warnings", *ytdlp_tls_args(), *runtime, *args]
 
 
+def _is_list_page(url: str) -> bool:
+    """Whether a youtube.com link names a playlist or a channel rather than one video."""
+    from urllib.parse import parse_qs, urlsplit
+
+    parts = urlsplit(url)
+    if (parts.hostname or "").lower().rstrip(".").endswith("youtu.be"):
+        return False
+    path = parts.path.rstrip("/")
+    if path == "/watch":
+        return not parse_qs(parts.query).get("v")
+    return path == "/playlist" or path.startswith(("/@", "/channel/", "/c/", "/user/"))
+
+
 def _video_url(target: str) -> str:
     from agent_reach.utils.url import host_matches
 
@@ -57,6 +70,13 @@ def _video_url(target: str) -> str:
         return f"https://www.youtube.com/watch?v={t}"
     candidate = t if "://" in t else f"https://{t}"
     if host_matches(candidate, "youtube.com", "youtu.be"):
+        if _is_list_page(candidate):
+            raise ReachError(
+                BAD_INPUT,
+                "target is a YouTube playlist or channel page, not a video",
+                hint="Pass a link to one video (watch?v=..., youtu.be/..., /shorts/...) or its 11-character id; "
+                "use `youtube search` to find videos.",
+            )
         return candidate
     raise ReachError(BAD_INPUT, "target must be a YouTube link or 11-character video id")
 

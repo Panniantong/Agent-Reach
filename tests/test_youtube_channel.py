@@ -16,7 +16,9 @@ from pathlib import Path
 
 import pytest
 
+from agent_reach.channels import youtube as youtube_mod
 from agent_reach.channels.youtube import YouTubeChannel
+from agent_reach.runtime.result import BAD_INPUT, ReachError
 
 
 def _which(*present):
@@ -370,3 +372,57 @@ def test_subtitle_calls_share_one_time_budget(monkeypatch, spent):
     else:
         assert YouTubeChannel()._ytdlp_subtitle(**call)[0]["text"] == "hello"
         assert budgets == [30.0, 12.0]
+
+
+# --- playlist and channel pages (#1141) ---
+
+def _record_ytdlp(monkeypatch, output: str) -> list:
+    calls = []
+
+    def fake_run(args, timeout, cwd=None):
+        calls.append(list(args))
+        return output
+
+    monkeypatch.setattr(youtube_mod, "_run_ytdlp", fake_run)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.youtube.com/playlist?list=PLxyz",
+        "https://www.youtube.com/watch?list=PLxyz",
+        "https://www.youtube.com/@somechannel",
+        "https://www.youtube.com/@somechannel/videos",
+        "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+        "https://www.youtube.com/c/SomeName",
+        "https://www.youtube.com/user/somename",
+        "youtube.com/playlist?list=PLxyz",
+    ],
+)
+def test_read_and_subtitle_reject_playlist_and_channel_pages(monkeypatch, url):
+    calls = _record_ytdlp(monkeypatch, "")
+    ch = YouTubeChannel()
+
+    for call in (
+        lambda: ch._ytdlp_read(target=url, timeout=10),
+        lambda: ch._ytdlp_subtitle(target=url, lang="en", timeout=10),
+    ):
+        with pytest.raises(ReachError) as excinfo:
+            call()
+        assert excinfo.value.code == BAD_INPUT
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+        "https://m.youtube.com/watch?v=aaaaaaaaaaa&list=PLxyz",
+        "https://youtu.be/aaaaaaaaaaa?list=PLxyz",
+        "https://www.youtube.com/shorts/aaaaaaaaaaa",
+        "https://www.youtube.com/live/aaaaaaaaaaa",
+    ],
+)
+def test_video_links_are_passed_through(url):
+    assert youtube_mod._video_url(url) == url
