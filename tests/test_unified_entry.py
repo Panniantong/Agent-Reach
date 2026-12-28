@@ -230,6 +230,35 @@ def test_check_passes_when_any_backend_works(capsys, fake_cli):
     assert [(r["backend"], r["passed"]) for r in out["results"]] == [("first", False), ("second", True)]
 
 
+@pytest.mark.parametrize("args", [
+    ["fake", "--timeout", "5", "other", "--search"],
+    ["fake", "other", "--timeout", "5", "--search"],
+])
+def test_check_accepts_options_between_channels(capsys, fake_cli, monkeypatch, args):
+    other = FakeChannel()
+    other.name = "other"
+    unselected = FakeChannel()
+    unselected.name = "unselected"
+    monkeypatch.setattr(unified, "get_all_channels", lambda: [fake_cli, other, unselected])
+
+    code, out = _run(capsys, ["check", *args])
+
+    assert code == 0
+    assert out["scope"] == "search"
+    assert [(r["channel"], r["passed"]) for r in out["results"]] == [("fake", True), ("other", True)]
+    assert 0 < fake_cli.calls[0][1]["timeout"] <= 5
+    assert 0 < other.calls[0][1]["timeout"] <= 5
+
+
+def test_check_treats_option_after_separator_as_channel(capsys, fake_cli):
+    code, out = _run(capsys, ["check", "fake", "--", "--search"])
+
+    assert code == 1
+    assert out["error"]["code"] == "BAD_INPUT"
+    assert out["error"]["message"] == "unknown channel(s): --search"
+    assert not fake_cli.calls
+
+
 def test_check_fails_when_backend_returns_nothing(capsys, fake_cli):
     fake_cli.first = lambda **kw: []
     fake_cli.second = lambda **kw: []
