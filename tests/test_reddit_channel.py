@@ -48,9 +48,38 @@ def test_actual_login_error_is_reported_as_need_login(monkeypatch):
     assert result["error"]["code"] == NEED_LOGIN
 
 
-def test_bare_403_is_not_classified_as_login():
+def test_security_block_stops_reddit_search_without_public_fallback():
+    from unittest.mock import patch
+
+    from agent_reach.runtime import browser_binding, dispatch, public_web, run
+    from agent_reach.runtime.result import PLATFORM_BLOCKED, UPSTREAM_BROKEN
+
+    message = 'Reddit blocked /search.json with its "blocked by network security" page (HTTP 403).'
+    output = (
+        "(node:123) Warning: example\nok: false\nerror:\n  code: SECURITY_BLOCK\n"
+        f"  message: {message}\n  help: Retry later from a different network.\n"
+    )
+    failure = run.CommandFailed(UPSTREAM_BROKEN, "OpenCLI failed", stdout=output)
+    with (
+        patch.object(dispatch, "_channel_added", return_value=True),
+        patch.object(browser_binding, "environment", return_value={}),
+        patch.object(run, "run_cmd", side_effect=failure) as request,
+        patch.object(public_web, "attempt", return_value=None) as fallback,
+    ):
+        result = dispatch.run_action(RedditChannel(), "search", {"query": "python"})
+
+    request.assert_called_once()
+    fallback.assert_not_called()
+    assert result["error"]["code"] == PLATFORM_BLOCKED
+    assert result["error"]["message"] == message
+    assert "official" in result["error"]["hint"]
+    assert "different network" not in result["error"]["hint"]
+
+
+def test_bare_403_remains_an_upstream_error():
     from agent_reach.backends.opencli import _opencli_error
-    assert _opencli_error("HTTP 403 Forbidden", "").code != "NEED_LOGIN"
+    from agent_reach.runtime.result import UPSTREAM_BROKEN
+    assert _opencli_error("HTTP 403 Forbidden", "").code == UPSTREAM_BROKEN
 
 
 @pytest.mark.parametrize("backend,expected", [(None, "reddit"), ("jina", "web"), ("opencli", "reddit")])
