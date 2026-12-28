@@ -247,15 +247,11 @@ def _assert_safe_public_url(url: str) -> None:
 def download_audio(url: str, out_dir: Path) -> Path:
     """Download audio with yt-dlp into out_dir; return the resulting file path."""
     _assert_safe_public_url(url)
-    import sys
-
-    from agent_reach.channels.youtube import ytdlp_tls_args
+    from agent_reach.channels.youtube import _ytdlp_argv
 
     template = out_dir / "source.%(ext)s"
     _run(
-        [
-            sys.executable, "-m", "yt_dlp",
-            *ytdlp_tls_args(),
+        _ytdlp_argv(
             "-x",
             "--audio-format",
             "m4a",
@@ -270,7 +266,7 @@ def download_audio(url: str, out_dir: Path) -> Path:
             str(template),
             "--",
             url,
-        ],
+        ),
         timeout=1800,  # long podcasts over slow networks — generous but bounded
     )
     files = sorted(out_dir.glob("source.*"))

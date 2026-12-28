@@ -642,6 +642,27 @@ class TestDownloadAudioSafety:
         max_size_index = captured["cmd"].index("--max-filesize")
         assert captured["cmd"][max_size_index + 1] == str(tr.MAX_SOURCE_BYTES)
 
+    def test_uses_the_same_yt_dlp_options_as_read_and_subtitle(self, monkeypatch, tmp_path):
+        """Warnings fill the 300 characters `_run` keeps of stderr and hide the real error."""
+        from agent_reach.channels import youtube
+
+        monkeypatch.setattr(
+            youtube.shutil, "which", lambda name: "/usr/bin/node" if name == "node" else None
+        )
+        captured = {}
+
+        def fake_run(cmd, timeout=600):
+            captured["cmd"] = cmd
+            (tmp_path / "source.m4a").write_bytes(b"audio")
+
+        monkeypatch.setattr(tr, "_run", fake_run)
+
+        tr.download_audio("https://youtu.be/abc123", tmp_path)
+
+        options = captured["cmd"][: captured["cmd"].index("--")]
+        assert "--no-warnings" in options
+        assert options[options.index("--js-runtimes") + 1] == "node"
+
     def test_preserves_bare_public_urls_supported_by_yt_dlp(self, monkeypatch, tmp_path):
         monkeypatch.setattr(tr, "_require", lambda binary: None)
         captured = {}
