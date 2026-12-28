@@ -66,6 +66,16 @@ def ensure_no_symlink_path(path: str | Path, label: str = "路径") -> Path:
     return target
 
 
+def set_private_mode(fd: int, mode: int) -> None:
+    """Give an open file or directory exactly `mode`; no chmod call when it already has it.
+
+    Some sandboxes refuse every chmod, even one that changes nothing (#684). A mode that
+    is still too open must be tightened, so there the refusal is raised.
+    """
+    if hasattr(os, "fchmod") and stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+        os.fchmod(fd, mode)
+
+
 def make_private_dir(path: str | Path) -> Path:
     """Create a directory restricted to the current user where supported."""
     target = ensure_no_symlink_path(path, "私密目录")
@@ -80,8 +90,7 @@ def make_private_dir(path: str | Path) -> Path:
         dir_fd = os.open(target, flags)
         try:
             ensure_no_symlink_path(target, "私密目录")
-            if hasattr(os, "fchmod"):
-                os.fchmod(dir_fd, 0o700)
+            set_private_mode(dir_fd, 0o700)
         finally:
             os.close(dir_fd)
     return target
@@ -126,8 +135,8 @@ def atomic_write_private_text(
     )
     tmp_path = Path(tmp_name)
     try:
-        if sys.platform != "win32" and hasattr(os, "fchmod"):
-            os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)
+        if sys.platform != "win32":
+            set_private_mode(fd, 0o600)
         handle = os.fdopen(fd, "w", encoding=encoding)
         fd = -1
         with handle:

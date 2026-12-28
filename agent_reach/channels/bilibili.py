@@ -200,7 +200,8 @@ class BilibiliChannel(Channel):
             "Video title, uploader, description and stats",
             (Param("target", "BV id or video link"),),
             (("bili-cli", "_cli_read"), ("bilibili-api", "_api_read")),
-            live_test={"target": "BV1GJ411x7h7"},
+            # av2, Bilibili's oldest public video (2009): unlikely to be removed.
+            live_test={"target": "BV1xx411c7mD"},
         ),
         Action(
             "hot",

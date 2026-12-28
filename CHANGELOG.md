@@ -6,6 +6,44 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.6.3] - 2026-12-22
+
+中文：
+
+- YouTube 字幕不再默认先抢机器翻译，避免频繁触发限流；点开播放列表里的视频链接，也只读你给的那一条，避免为展开整个列表而超时或拿错字幕。
+- 网页阅读器遇到限流时会自动改用备用通道，不影响全网搜索；目标网页返回 404 时不再当成成功内容返回。
+- GitHub 的文件、目录和发布页链接可以直接用 `read` 读取；Reddit 被网络封锁时的提示页不再被当成帖子正文。
+- 雪球现在可以正常查沪市 ETF（如 `510300`）和美股分类股、OTC 股票（如 `BRK.B`、`NSRGY`），生成的雪球链接也不再出错。
+- 在禁止修改文件权限的沙箱里，只要目录本来就仅本人可读写，查询和保存配置都能正常完成；子命令加 `--help` 会直接给出用法；专用浏览器启动失败或更新清理后，报错更清楚、能自动修复。
+
+English:
+
+- YouTube subtitles now prefer human and spoken-language tracks instead of rushing to machine translations that quickly hit rate limits, and video links opened from a playlist now read only that video instead of timing out on the whole list.
+- When Jina Reader hits its own rate limit, web reads now fall back to Exa without pausing web search; pages whose target HTTP 404/410 status is reported by Jina are now returned as not found instead of successful content.
+- GitHub file, directory, and release links now fall through to the web reader instead of failing with a bad-input error, and Reddit network-security block pages are no longer returned as post content.
+- Xueqiu quotes now route Shanghai ETFs (such as `510300`) correctly and preserve US share classes and OTC symbols (such as `BRK.B` and `NSRGY`) with valid Xueqiu links.
+- Commands and config saves now work in sandboxes that refuse `chmod` when directory modes are already private; subcommands answer `--help` with usage; dedicated browser launch failures keep Chrome's real error and pruned CloakBrowser launchers reinstall automatically.
+
+中文（技术细节）：
+- YouTube：字幕改为先拉取元数据选出一条最佳轨道再下载，优先级为人工字幕 → 原声自动字幕 →（默认语言列表下）视频原声语言 → 机器翻译；保留 yt-dlp `--lang` 正则/排除语法并在联网前校验（无论视频有无字幕，非法表达式均报 `BAD_INPUT`），两次 `yt-dlp` 调用共享同一 30 秒默认超时预算（#958）；读取与字幕请求加入 `--no-playlist`，避免 `watch?v=...&list=...` 展开整个列表（#942）。
+- 网页与 Reddit：Jina Reader 返回 HTTP 429 时仅暂缓 Jina 后端并回退 Exa，不再暂停 `web search`（#943）；识别 Jina 返回正文的页头警告中的目标站 404/410 状态并返回 `NOT_FOUND`，不误伤正文引用（#1026）；在共用网页读取路径（Jina 及 Exa 新旧两种返回格式）中识别新旧版 Reddit 网络封锁页并报 `PLATFORM_BLOCKED`，仅限定 `reddit.com`/`redd.it` 域名，提示语仅说明当前网络被拒（#965）。
+- GitHub：不支持的 `github.com` 路径（文件、目录、Release、PR Files 等）在 `read` 分派时转交网页阅读（#935）；目标解析拒绝纯点号段（如 `../zen`），在发请求前返回 `BAD_INPUT`（#1059）。
+- 雪球：裸 6 位代码以 `5` 开头（沪市基金/ETF）路由到 `sh`（#984）；腾讯美股回包仅剥离市场后缀 `.N`/`.OQ`/`.AM`/`.PS`，保留 `BRK.B` 等分类股后缀并修复 `NSRGY` 等 OTC 链接（#945）。
+- 沙箱与命令行：目录或临时文件权限已是 `0700`/`0600` 时跳过多余 `fchmod`，配置写入同步处理，权限过宽或无法确认时仍拒绝写入（#884）；子命令及渠道支持 `-h`/`--help`，尊重 `--` 后的字面参数，并对未知命令、未知动作及 `channels` 未知渠道名保持 `BAD_INPUT`（#850）。
+- 专用浏览器与 B 站：系统 Chrome 启动失败时保留 stderr 报错且空 `watcher.log` 不再抛 `IndexError`（#1015）；检测到旧状态指向已被 `update` 清理的 CloakBrowser 启动程序时触发重装或系统 Chrome 回退（#982）；B 站 `read` 体检样本替换为已在国内直连与海外出口验证通过的 `BV1xx411c7mD`，字幕体检旧样本未更换（#1052）。
+- 本版发布前已真实测通 25/40 个动作；以下 15 项经维护者批准随本版豁免发布：X（4 项，测试机登录失效）、Instagram（3 项，测试机未登录）、小红书（3 项，测试机登录失效）、雪球社区热帖与热门股（2 项，无有效社区会话，行情与搜索已测通）、Reddit 搜索与版块（2 项，测试出口触发站内 JSON 403 网络安全拦截，帖子读取已测通）、Facebook 搜索（1 项，公开词实测上游无数据，主页读取已测通）。
+
+English (technical):
+- YouTube: `subtitle` now fetches metadata first and downloads a single chosen track in priority order—manual subtitles, spoken-language auto captions, the video's spoken language when using the default `--lang`, then machine translations—keeping yt-dlp `--lang` pattern/exclusion syntax, validating patterns before any network call (`BAD_INPUT` whether or not the video has subtitles), and sharing one default 30s timeout budget across both `yt-dlp` calls (#958); `read` and `subtitle` pass `--no-playlist` so `watch?v=...&list=...` links target only the linked video (#942).
+- Web & Reddit: HTTP 429 from Jina Reader now pauses only the Jina backend and falls back to Exa without pausing `web search` (#943); target HTTP 404/410 warnings in the Jina response header block before `Markdown Content:` return `NOT_FOUND` without false-matching quoted text in the body (#1026); both new and old Reddit network-security block pages are rejected as `PLATFORM_BLOCKED` in the shared web readers (Jina and both old/new Exa formats) strictly for `reddit.com`/`redd.it` URLs, with the hint scoped to the refused network (#965).
+- GitHub: unreadable `github.com` paths (blob, tree, releases, PR files) fall through to the web reader in `read` (#935); dot-only owner/repo segments (such as `../zen`) are rejected as `BAD_INPUT` before any request is sent (#1059).
+- Xueqiu: bare 6-digit codes starting with `5` (Shanghai ETFs/funds) route to `sh` (#984); Tencent US symbols strip only venue suffixes (`.N`, `.OQ`, `.AM`, `.PS`), preserving share classes such as `BRK.B` and fixing OTC links such as `NSRGY` (#945).
+- Sandbox & CLI: skip redundant `fchmod` when private directories (`0700`) or temp files (`0600`) already have the exact mode, including config saves, while still failing closed on overly open or unreadable directories (#884); subcommands and channels answer `-h`/`--help` while treating flags after `--` as literal arguments and keeping `BAD_INPUT` for unknown commands, actions, and `channels <unknown>` (#850).
+- Browser & Bilibili: preserve Chrome's stderr on launch failures and avoid `IndexError` on empty `watcher.log` (#1015); trigger reinstall/fallback when saved browser state points at a CloakBrowser launcher pruned by `update` (#982); replace the Bilibili `read` live-test sample with `BV1xx411c7mD` (verified on tested domestic and overseas exits; `subtitle` fixture unchanged) (#1052).
+- 25 of 40 actions passed real acceptance before release; 15 shipped with maintainer approval: X (4 actions, test login expired), Instagram (3 actions, no login), Xiaohongshu (3 actions, test login expired), Xueqiu community hot_posts/hot_stocks (2 actions, no community session; quote/search passed), Reddit search/subreddit (2 actions, site JSON HTTP 403 network-security block from test exit; read passed), Facebook search (1 action, upstream returned no data across tested public queries; profile passed).
+
+---
+
 ## [1.6.2] - 2026-12-12
 
 中文：

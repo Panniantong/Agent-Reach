@@ -1,0 +1,26 @@
+{
+  "name": "agent-reach",
+  "version": "1.6.3",
+  "description": "Read-only CLI and MCP toolset for AI agents to read YouTube transcripts, Reddit threads, GitHub issues, X/Twitter posts, podcasts, and web pages.",
+  "author": {
+    "name": "Neo Reid",
+    "url": "https://github.com/Panniantong"
+  },
+  "homepage": "https://github.com/Panniantong/Agent-Reach",
+  "repository": "https://github.com/Panniantong/Agent-Reach",
+  "license": "MIT",
+  "keywords": [
+    "agent-reach",
+    "research",
+    "youtube",
+    "reddit",
+    "github",
+    "podcasts",
+    "social",
+    "mcp",
+    "read-only"
+  ],
+  "skills": [
+    "./agent_reach/skill"
+  ]
+}

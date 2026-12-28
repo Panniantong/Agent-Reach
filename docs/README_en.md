@@ -22,7 +22,17 @@
 </p>
 
 <p align="center">
-  <a href="#free-local-install">Free Local Install</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Cloud</a> · <a href="../README.md">中文</a>
+  <a href="#free-local-install">Free Local Install</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Cloud</a>
+</p>
+
+<p align="center" dir="ltr">
+  <a href="../README.md">简体中文</a> &ensp;
+  <strong>English</strong> &ensp;
+  <a href="README_ja.md">日本語</a> &ensp;
+  <a href="README_ko.md">한국어</a> &ensp;
+  <a href="README_es.md">Español</a> &ensp;
+  <a href="README_pt-BR.md">Português&nbsp;(Brasil)</a> &ensp;
+  <a href="README_ar.md">العربية</a>
 </p>
 
 <p align="center">
@@ -244,6 +254,11 @@ For collaboration, or to join the community group, add me on WeChat, or join our
 </p>
 
 > For bug reports and feature requests, please use [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues) — easier to track.
+
+## Official Website & Package Disambiguation
+
+- **Only official website & hosted MCP**: [**`https://agent-reach.ai`**](https://agent-reach.ai) is the only official website and remote MCP domain for Agent Reach. Any lookalike domains (such as `agentreach.cfd`, `agentreach.net`, etc.) are unrelated third-party sites — do not enter API keys or make payments on unofficial sites.
+- **PyPI same-name package**: The PyPI package `agent-reach` is a separately maintained, unrelated project — do not install from PyPI via `pip`. To install this project locally, use the official GitHub Release (`uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip`, or see [docs/install.md](install.md)); to connect with zero local setup, use [**`https://agent-reach.ai`**](https://agent-reach.ai).
 
 ## No token or crypto affiliation
 

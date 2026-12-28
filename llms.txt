@@ -4,8 +4,9 @@
 
 ## Install
 
-- [Installation Guide](https://github.com/Panniantong/Agent-Reach/blob/main/docs/install.md): agent-executable steps
-- Install from GitHub only, with uv: `uv tool install https://github.com/Panniantong/Agent-Reach/archive/refs/tags/v1.6.0.zip`, then `agent-reach setup`. The PyPI package named `agent-reach` is NOT this project.
+- Official website & hosted remote MCP (zero local install): https://agent-reach.ai (the only official domain; lookalike domains such as `agentreach.cfd` or `agentreach.net` are unrelated third-party sites).
+- [Installation Guide](https://github.com/Panniantong/Agent-Reach/blob/main/docs/install.md): agent-executable steps for fresh installs, updates, and upgrades from 1.5 or earlier.
+- Local install from GitHub Releases only, with uv: `uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip`, then `agent-reach setup`. Do not run `pip install agent-reach` — the PyPI package named `agent-reach` is a separately maintained, unrelated project.
 - `setup` turns on the default channels and places one copy of the skill at `~/.agents/skills/agent-reach/SKILL.md`, linked into the skill folders of other AIs found on the machine; `agent-reach skill link <skills-dir>` adds another AI.
 
 ## Commands

@@ -9,17 +9,20 @@ import http.client
 import json
 import re
 import time
+import urllib.error
 import urllib.request
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
+    NOT_FOUND,
+    PLATFORM_BLOCKED,
     RATE_LIMITED,
     UPSTREAM_BROKEN,
     ReachError,
     make_item,
 )
 from agent_reach.runtime.run import http_request
-from agent_reach.utils.url import normalize_public_http_url
+from agent_reach.utils.url import host_matches, normalize_public_http_url
 
 from .base import Action, Channel, Param
 
@@ -27,6 +30,7 @@ _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 _ANTIBOT_SCAN_BYTES = 4096
 _EXA_MCP = "https://mcp.exa.ai/mcp"
+_JINA_TARGET_STATUS_RE = re.compile(r"^Warning: Target URL returned error (\d{3})\b", re.M)
 _EXA_HEADER_RE = re.compile(r"^(Title|URL|Published|Author):\s*(.*)$")
 _EXA_LIMIT_RE = re.compile(
     r"\b429\b|rate[ _-]?limit|too many requests|\bquota\b|"
@@ -65,6 +69,46 @@ def _is_antibot_page(body: bytes) -> bool:
         "ray id" in sample or "/cdn-cgi/challenge-platform/" in sample
     )
     return (jina_captcha_warning and challenge_structure) or cloudflare_block
+
+
+#: How Reddit's two block pages open. Posts that quote these lines start differently.
+_REDDIT_BLOCK_RE = re.compile(
+    r"(?:#{1,6}\s*)?(?:"
+    r"you['’]ve been blocked by network security\.\s+"
+    r"to continue,\s+log in to your reddit account or use your developer token\b"
+    r"|whoa there, pardner!\s+your request has been blocked due to a network policy\.)",
+    re.IGNORECASE,
+)
+
+
+def _reject_reddit_block(url: str, text: str) -> None:
+    if host_matches(url, "reddit.com", "redd.it") and _REDDIT_BLOCK_RE.match(text.strip()):
+        # Final and not UPSTREAM_BROKEN: the reader works, so it must not be paused for other sites.
+        raise ReachError(
+            PLATFORM_BLOCKED, "Reddit refused this network and returned its block page instead of the post",
+            hint="Do not retry. Reddit refused this network; the user can open the post in their own browser.",
+        )
+
+
+def _exa_body(text: str) -> str:
+    """Body of Exa's Markdown heading wrapper (`# Title\\nURL: ...\\n\\n<body>`), or raw text."""
+    lines = text.lstrip().splitlines()
+    if len(lines) < 2 or not lines[0].startswith("# "):
+        return text
+    i = 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i >= len(lines) or not lines[i].startswith("URL:"):
+        return text
+    i += 1
+    while i < len(lines) and (
+        not lines[i].strip()
+        or _EXA_HEADER_RE.match(lines[i])
+        or lines[i].startswith("Published Date:")
+        or lines[i].strip() in ("Highlights:", "Text:")
+    ):
+        i += 1
+    return "\n".join(lines[i:])
 
 
 def _public_url(target: str) -> str:
@@ -138,6 +182,13 @@ def _parse_exa_text(text: str) -> list:
     return items
 
 
+def _jina_target_status(body: str):
+    """Return the HTTP status Jina says the target answered with, if it warns about one."""
+    header = body.split("Markdown Content:", 1)[0]
+    match = _JINA_TARGET_STATUS_RE.search(header)
+    return int(match.group(1)) if match else None
+
+
 def _parse_jina(url: str, body: str) -> dict:
     title = re.search(r"^Title:\s*(.*)$", body, re.M)
     published = re.search(r"^Published Time:\s*(.*)$", body, re.M)
@@ -197,7 +248,9 @@ class WebChannel(Channel):
                 "Jina Reader 返回了反爬验证页，未获取到目标内容；"
                 "请改用站点专用工具或浏览器读取"
             )
-        return body.decode("utf-8")
+        text = body.decode("utf-8")
+        _reject_reddit_block(url, _parse_jina(url, text)["text"] or "")
+        return text
 
     # ── unified entry backends ──
 
@@ -216,9 +269,11 @@ class WebChannel(Channel):
         items = _parse_exa_text(text)
         if items:
             items[0]["url"] = items[0]["url"] or url
+            _reject_reddit_block(url, items[0].get("text") or "")
             return items[:1]
         if not text.strip():
             raise ReachError(UPSTREAM_BROKEN, "Exa returned no content")
+        _reject_reddit_block(url, _exa_body(text))
         return [make_item(url=url, text=text.strip())]
 
     def _jina_read(self, *, target: str, timeout: float) -> list:
@@ -227,4 +282,15 @@ class WebChannel(Channel):
             body = self.read(url, timeout=timeout)
         except RuntimeError as exc:
             raise ReachError(UPSTREAM_BROKEN, str(exc)) from None
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                # Jina Reader's own limit, not the site's or Exa's: pause only
+                # this backend and let `read` fall back to the next reader.
+                raise ReachError(UPSTREAM_BROKEN, "Jina Reader rate limit (HTTP 429)") from None
+            raise
+        status = _jina_target_status(body)
+        if status in (404, 410):
+            # Jina still returns the site's not-found page as content; don't
+            # hand that back as the page the agent asked for.
+            raise ReachError(NOT_FOUND, f"the page answered HTTP {status}")
         return [_parse_jina(url, body)]

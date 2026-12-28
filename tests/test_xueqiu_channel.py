@@ -39,6 +39,125 @@ def test_quote_routes_bare_920_symbol_to_beijing_exchange(monkeypatch):
     assert out["items"][0]["raw"]["symbol"] == "BJ920008"
 
 
+@pytest.mark.parametrize("backend", ["tencent", "xueqiu-api"])
+@pytest.mark.parametrize(
+    ("symbol", "market_code", "name"),
+    [
+        ("510300", "sh510300", "沪深300ETF"),
+        ("SH510300", "sh510300", "沪深300ETF"),
+        ("159919", "sz159919", "沪深300ETF"),
+    ],
+)
+def test_quote_routes_mainland_fund_symbols(monkeypatch, symbol, market_code, name, backend):
+    requests = []
+
+    def fake_http_request(url, timeout):
+        requests.append(url)
+        if url != f"https://qt.gtimg.cn/q={market_code}":
+            return b'v_unknown="";'
+        fields = ["1", name, market_code[2:], "4.321", "4.300", "4.310"]
+        fields += [""] * 24
+        fields += ["20261116150000", "0.021", "0.49", "4.350", "4.290"]
+        return (f'v_{market_code}="' + "~".join(fields) + '";').encode("gbk")
+
+    def fake_xq_json(url):
+        requests.append(url)
+        expected_url = (
+            "https://stock.xueqiu.com/v5/stock/quote.json"
+            f"?symbol={market_code.upper()}&extend=detail"
+        )
+        if url != expected_url:
+            return {"data": {}}
+        quote = {"symbol": market_code.upper(), "name": name, "current": 4.321, "percent": 0.49}
+        return {"data": {"quote": quote}}
+
+    monkeypatch.setattr("agent_reach.channels.xueqiu.http_request", fake_http_request)
+    monkeypatch.setattr("agent_reach.channels.xueqiu._xq_json", fake_xq_json)
+
+    out = run_action(XueqiuChannel(), "quote", {"symbol": symbol}, only_backend=backend)
+
+    expected_symbol = market_code.upper()
+    expected_request = (
+        f"https://qt.gtimg.cn/q={market_code}"
+        if backend == "tencent"
+        else "https://stock.xueqiu.com/v5/stock/quote.json"
+        f"?symbol={expected_symbol}&extend=detail"
+    )
+    assert out["ok"] is True
+    assert requests == [expected_request]
+    assert out["items"][0]["title"] == f"{name} ({expected_symbol})"
+    assert out["items"][0]["raw"]["symbol"] == expected_symbol
+
+
+def test_quote_preserves_us_share_class_for_both_backends(monkeypatch):
+    def fake_http_request(url, timeout):
+        assert url == "https://qt.gtimg.cn/q=usBRK.B"
+        fields = ["1", "伯克希尔B", "BRK.B.N", "570.89", "572.33", "562.07"]
+        fields += [""] * 24
+        fields += ["20261106160341", "-1.44", "-0.25", "575.12", "559.61"]
+        return ("v_usBRK.B=\"" + "~".join(fields) + "\";").encode("gbk")
+
+    requested = []
+
+    def fake_get_json(url):
+        requested.append(url)
+        if "symbol=BRK.B&" in url:
+            return {"data": {"quote": {
+                "symbol": "BRK.B", "name": "伯克希尔-哈撒韦B", "current": 570.89, "percent": -0.25,
+            }}}
+        return {"data": {"quote": None}}
+
+    monkeypatch.setattr("agent_reach.channels.xueqiu.http_request", fake_http_request)
+    monkeypatch.setattr("agent_reach.channels.xueqiu._get_json", fake_get_json)
+
+    tencent = run_action(XueqiuChannel(), "quote", {"symbol": "BRK.B"}, only_backend="tencent")
+    xueqiu = run_action(XueqiuChannel(), "quote", {"symbol": "BRK.B"}, only_backend="xueqiu-api")
+
+    assert requested == ["https://stock.xueqiu.com/v5/stock/quote.json?symbol=BRK.B&extend=detail"]
+    assert tencent["ok"] is True
+    assert xueqiu["ok"] is True, xueqiu
+    for out in (tencent, xueqiu):
+        assert out["items"][0]["url"] == "https://xueqiu.com/S/BRK.B"
+        assert out["items"][0]["raw"]["symbol"] == "BRK.B"
+    assert tencent["items"][0]["title"] == "伯克希尔B (BRK.B)"
+
+
+@pytest.mark.parametrize(("symbol", "tencent_code"), [
+    ("BRK.B", "BRK.B.N"),
+    ("AAPL", "AAPL.OQ"),
+    ("GLD", "GLD.AM"),
+    ("NSRGY", "NSRGY.PS"),
+])
+def test_quote_and_search_drop_only_the_us_venue_suffix(monkeypatch, symbol, tencent_code):
+    def fake_http_request(url, timeout):
+        if "smartbox" in url:
+            return f'v_hint="us~{tencent_code.lower()}~name~~GP";'.encode()
+        fields = ["200", "name", tencent_code, "2", "1", "1"] + [""] * 24 + ["20261221160000", "1", "1", "2", "1"]
+        return (f'v_us{symbol}="' + "~".join(fields) + '";').encode("gbk")
+
+    monkeypatch.setattr("agent_reach.channels.xueqiu.http_request", fake_http_request)
+
+    for action, params in (("quote", {"symbol": symbol}), ("search", {"query": symbol})):
+        out = run_action(XueqiuChannel(), action, params, only_backend="tencent")
+        assert out["items"][0]["raw"]["symbol"] == symbol
+        assert out["items"][0]["url"] == f"https://xueqiu.com/S/{symbol}"
+
+
+def test_search_preserves_us_share_class(monkeypatch):
+    def fake_http_request(url, timeout):
+        assert url == "https://smartbox.gtimg.cn/s3/?v=2&q=BRK.B&t=all"
+        return 'v_usBRK.B="us~BRK.B~伯克希尔b~~GP";'.encode()
+
+    monkeypatch.setattr("agent_reach.channels.xueqiu.http_request", fake_http_request)
+
+    out = run_action(XueqiuChannel(), "search", {"query": "BRK.B"}, only_backend="tencent")
+
+    assert out["ok"] is True
+    assert out["items"][0]["title"] == "伯克希尔b (BRK.B)"
+    assert out["items"][0]["url"] == "https://xueqiu.com/S/BRK.B"
+    assert out["items"][0]["raw"]["symbol"] == "BRK.B"
+
+
 # --- can_handle ---
 
 def test_can_handle_matches_xueqiu_hosts():

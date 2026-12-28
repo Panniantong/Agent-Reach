@@ -135,7 +135,7 @@ def _tencent_code(symbol: str) -> str:
     if re.fullmatch(r"\d{6}", s):
         if s.startswith("920"):
             return "bj" + s
-        prefix = "sh" if s[0] in "69" else ("bj" if s[0] in "48" else "sz")
+        prefix = "sh" if s[0] in "569" else ("bj" if s[0] in "48" else "sz")
         return prefix + s
     if re.fullmatch(r"HK\d{1,5}", s):
         return "hk" + s[2:].zfill(5)
@@ -146,14 +146,18 @@ def _tencent_code(symbol: str) -> str:
     raise ReachError(BAD_INPUT, "symbol must look like SH600519, 600519, 00700 or AAPL")
 
 
+#: Tencent ends US codes with the venue (AAPL.OQ, BRK.B.N, GLD.AM, NSRGY.PS); a share class such as .B is not one.
+_TENCENT_US_VENUE_RE = re.compile(r"\.(?:N|OQ|AM|PS)$")
+
+
 def _xueqiu_symbol(market: str, code: str) -> str:
-    """Tencent market + code → the symbol Xueqiu uses in URLs and its API."""
+    """Tencent market + code → Xueqiu symbol, retaining US share-class suffixes."""
     market = market.lower()
     if market in ("sh", "sz", "bj"):
         return market.upper() + code
     if market == "hk":
         return code
-    return code.split(".")[0].upper()
+    return _TENCENT_US_VENUE_RE.sub("", code.upper())
 
 
 def _import_from_browser() -> bool:
