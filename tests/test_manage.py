@@ -529,6 +529,23 @@ def test_doctor_marks_regressed_only_when_the_previous_check_passed(env):
         Bili.passes = True
 
 
+def test_search_only_check_preserves_read_regression(env, capsys):
+    web = next(ch for ch in env["chans"] if ch.name == "web")
+    web.actions += (Action("read", "r", (), (("b", "_read"),), live_test={}),)
+    web._read = web._go
+    assert _cli_json(capsys, ["check", "web"])["ok"]
+
+    web._read = lambda **kw: []
+    assert not _cli_json(capsys, ["check", "web"])["ok"]
+    assert _doctor("web")["regressed"] is True
+
+    assert _cli_json(capsys, ["check", "web", "--search"])["ok"]
+    assert _doctor("web")["regressed"] is True
+
+    assert not _cli_json(capsys, ["check", "web"])["ok"]
+    assert _doctor("web")["regressed"] is False, "read has now failed twice"
+
+
 def _doctor(name):
     return next(c for c in manage.doctor()["channels"] if c["channel"] == name)
 
