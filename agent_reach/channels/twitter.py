@@ -12,9 +12,9 @@ _TWITTER_LOGIN_HINT = (
 )
 
 
-def _x(args, timeout: float) -> list:
+def _x(args, timeout: float, *, allow_empty: bool = False) -> list:
     items = opencli_items(opencli_call("twitter", list(args), timeout=timeout, login_hint=_TWITTER_LOGIN_HINT))
-    if not items:
+    if not items and not allow_empty:
         raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
     return items
 
@@ -77,7 +77,7 @@ class TwitterChannel(Channel):
     # ── unified entry backends ──
 
     def _opencli_search(self, *, query: str, limit: int, timeout: float) -> list:
-        return _x(["search", query, "--limit", str(limit)], timeout)[:limit]
+        return _x(["search", query, "--limit", str(limit)], timeout, allow_empty=True)[:limit]
 
 
     def _opencli_profile(self, *, username: str, timeout: float) -> list:
