@@ -215,6 +215,49 @@ def test_unknown_command_is_bad_input(capsys, fake_cli):
         assert "agent-reach help" in out["error"]["message"]
 
 
+@pytest.mark.parametrize("flags", [("--check", "--sync-only"), ("--sync-only", "--check")])
+def test_update_rejects_conflicting_modes(capsys, monkeypatch, flags):
+    from unittest.mock import Mock
+
+    from agent_reach.runtime import manage
+
+    update = Mock(return_value={})
+    sync = Mock(return_value={})
+    monkeypatch.setattr(manage, "update", update)
+    monkeypatch.setattr(manage, "sync", sync)
+
+    code, out = _run(capsys, ["update", *flags])
+
+    sync.assert_not_called()
+    update.assert_not_called()
+    assert code == 1
+    assert out["ok"] is False
+    assert out["error"]["code"] == "BAD_INPUT"
+    assert "--check" in out["error"]["message"]
+    assert "--sync-only" in out["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("flags", "result"),
+    [
+        ((), {"check_only": False}),
+        (("--check",), {"check_only": True}),
+        (("--sync-only",), {"synced": True}),
+    ],
+)
+def test_update_accepts_each_mode_on_its_own(capsys, monkeypatch, flags, result):
+    from agent_reach.runtime import manage
+
+    monkeypatch.setattr(manage, "update", lambda check_only: {"check_only": check_only})
+    monkeypatch.setattr(manage, "sync", lambda: {"synced": True})
+
+    code, out = _run(capsys, ["update", *flags])
+
+    assert code == 0
+    assert out["ok"] is True
+    assert out["result"] == result
+
+
 def test_channels_lists_usage_for_agents(capsys, fake_cli):
     code, out = _run(capsys, ["channels"])
     assert code == 0
