@@ -763,3 +763,48 @@ def test_help_does_not_hide_unknown_names(capsys, fake_cli, argv):
     code, out = _run(capsys, argv)
     assert code == 1
     assert out["error"]["code"] == "BAD_INPUT" and "bogus" in out["error"]["message"]
+
+
+def test_logout_browser_error_returns_json_envelope_and_preserves_session(capsys, monkeypatch):
+    class HybridChannel(FakeChannel):
+        name = "hybrid"
+        login_url = "https://hybrid.example/login"
+        session = "hybrid-cli"
+
+    ch = HybridChannel()
+    session_cleared = []
+    monkeypatch.setattr(unified, "get_all_channels", lambda: [ch])
+    monkeypatch.setattr(unified, "clear_session", lambda name: session_cleared.append(name) or True)
+
+    def fail_clear_site(_domains):
+        raise ReachError("UPSTREAM_BROKEN", "Could not inspect site data; login cleanup is incomplete")
+
+    monkeypatch.setattr(unified.browser, "clear_site", fail_clear_site)
+
+    code, out = _run(capsys, ["logout", "hybrid"])
+    assert code == 1
+    assert set(out) == ENVELOPE_KEYS
+    assert out["ok"] is False
+    assert out["channel"] == "hybrid"
+    assert out["action"] == "logout"
+    assert out["error"]["code"] == "UPSTREAM_BROKEN"
+    assert session_cleared == []
+
+
+def test_logout_clears_browser_before_native_session(capsys, monkeypatch):
+    class HybridChannel(FakeChannel):
+        name = "hybrid"
+        login_url = "https://hybrid.example/login"
+        session = "hybrid-cli"
+
+    ch = HybridChannel()
+    order = []
+    monkeypatch.setattr(unified, "get_all_channels", lambda: [ch])
+    monkeypatch.setattr(unified.browser, "clear_site", lambda domains: order.append(("browser", tuple(domains))) or 1)
+    monkeypatch.setattr(unified, "clear_session", lambda name: order.append(("session", name)) or True)
+
+    code, out = _run(capsys, ["logout", "hybrid"])
+    assert code == 0
+    assert out["ok"] is True
+    assert out["items"] == [{"removed": True}]
+    assert order == [("browser", ("hybrid.example",)), ("session", "hybrid-cli")]
