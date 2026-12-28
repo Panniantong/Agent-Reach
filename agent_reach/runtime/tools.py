@@ -140,6 +140,14 @@ def resolve(command: str) -> Optional[str]:
         private = _private_bin(tool, command)
         if private.exists():
             return str(private)
+    if _WIN and command == "npm":
+        # Python 3.12+ may resolve Node's extensionless bash shim before npm.cmd.
+        # The shim is not executable by Windows when passed to subprocess.
+        found = shutil.which("npm.cmd")
+        if found:
+            return found
+        found = shutil.which(command)
+        return found if found and Path(found).suffix else None
     found = shutil.which(command)
     if found or not tool or not tool.singleton:
         return found

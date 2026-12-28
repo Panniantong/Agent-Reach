@@ -154,6 +154,15 @@ def test_private_copy_wins_over_path(env):
     assert tools.resolve("bili") == str(tools._private_bin(tools.TOOLS["bili-cli"], "bili"))
 
 
+def test_windows_system_npm_prefers_cmd_launcher(env, monkeypatch):
+    monkeypatch.setattr(tools, "_WIN", True)
+    env["system"].update(
+        npm=r"C:\Program Files\nodejs\npm",
+        **{"npm.cmd": r"C:\Program Files\nodejs\npm.cmd"},
+    )
+    assert tools.resolve("npm") == env["system"]["npm.cmd"]
+
+
 def test_install_records_the_installed_version_and_upgrade_reinstalls(env):
     assert tools.ensure("bili-cli") == {"tool": "bili-cli", "owner": "agent-reach", "scope": "private",
                                          "version": "1.2.3"}
