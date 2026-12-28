@@ -118,6 +118,17 @@ def _public_url(target: str) -> str:
         raise ReachError(BAD_INPUT, "target must be a public http(s) URL") from None
 
 
+def _exa_payload(raw: str) -> str:
+    """Return the last SSE data event, or the plain JSON response."""
+    # Only CR and LF delimit SSE lines. Unicode line separators can be part of the text.
+    raw = raw.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    for event in reversed(raw.split("\n\n")):
+        data = [line[5:].removeprefix(" ") for line in event.split("\n") if line.startswith("data:")]
+        if data:
+            return "\n".join(data)
+    return raw
+
+
 def _exa_call(tool: str, arguments: dict, timeout: float) -> str:
     """Call one tool on Exa's free hosted MCP (no key) and return its text."""
     body = json.dumps(
@@ -136,8 +147,7 @@ def _exa_call(tool: str, arguments: dict, timeout: float) -> str:
             # within the original budget. Never retry HTTP 429/403 or tool errors.
             if attempt or time.monotonic() - started >= timeout:
                 raise
-    payloads = [ln[5:].strip() for ln in raw.splitlines() if ln.startswith("data:")] or [raw]
-    msg = json.loads(payloads[-1])
+    msg = json.loads(_exa_payload(raw))
     if "error" in msg:
         text = str(msg["error"].get("message", msg["error"]))
         raise _exa_error(text, msg["error"].get("code"))
