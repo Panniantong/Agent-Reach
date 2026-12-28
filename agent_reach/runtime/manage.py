@@ -531,15 +531,24 @@ def _agent_for(skills_dir: Path) -> str:
     return next((name for name, (_, d) in linked_agents().items() if d == skills_dir), "custom")
 
 
+def _same_skills_dir(left: Path, right: Path) -> bool:
+    """Compare folders, since every shortcut resolves to the same skill."""
+    try:
+        return left.samefile(right)
+    except OSError:
+        # An opted-out folder may not exist yet.
+        return os.path.realpath(left) == os.path.realpath(right)
+
+
 def place_skill() -> dict:
     """Write the real copy, link every detected AI, refresh recorded links/copies."""
     text = render_skill()
     _write_real_copy(text)
     data = state.load()
-    unlinked = {os.path.realpath(p) for p in data["skill"]["unlinked"]}
+    unlinked = [Path(p) for p in data["skill"]["unlinked"]]
     targets: Dict[Path, str] = {}
     for name, (config, skills) in linked_agents().items():
-        if config.is_dir() and os.path.realpath(skills) not in unlinked:
+        if config.is_dir():
             targets[skills] = name
     for rec in data["skill"]["links"]:
         parent = Path(rec["path"]).parent
@@ -547,6 +556,8 @@ def place_skill() -> dict:
             targets.setdefault(parent, rec.get("agent", "custom"))
     links, not_linked = [], []
     for skills, agent in targets.items():
+        if any(_same_skills_dir(skills, folder) for folder in unlinked):
+            continue
         target = skills / SKILL_NAME
         kind, reason = _link_into(skills, text)
         if kind:
@@ -583,14 +594,15 @@ def _skills_dir_arg(skills_dir: str, verb: str) -> Path:
 
 
 def _forget_unlinked(data: dict, target_dir: Path) -> None:
-    real = os.path.realpath(target_dir)
-    data["skill"]["unlinked"] = [p for p in data["skill"]["unlinked"] if os.path.realpath(p) != real]
+    data["skill"]["unlinked"] = [
+        p for p in data["skill"]["unlinked"] if not _same_skills_dir(Path(p), target_dir)
+    ]
 
 
 def link_skill(skills_dir: str) -> dict:
     """Link the skill into the skills folder of an AI that is not in the table."""
     target_dir = _skills_dir_arg(skills_dir, "link")
-    if os.path.realpath(target_dir) == os.path.realpath(skill_dir().parent):
+    if _same_skills_dir(target_dir, skill_dir().parent):
         return skill_status()
     text = render_skill()
     if not (skill_dir() / "SKILL.md").is_file():
@@ -614,7 +626,8 @@ def unlink_skill(skills_dir: str) -> dict:
     For users who register the skill per project instead of for the whole AI.
     """
     target_dir = _skills_dir_arg(skills_dir, "unlink")
-    if os.path.realpath(target_dir) == os.path.realpath(skill_dir().parent):
+    real = os.path.realpath(target_dir)
+    if _same_skills_dir(target_dir, skill_dir().parent):
         raise ReachError(BAD_INPUT, "that is the real copy, not a link",
                          hint="Use `agent-reach uninstall` to remove the instructions everywhere.")
     target = target_dir / SKILL_NAME
@@ -623,9 +636,14 @@ def unlink_skill(skills_dir: str) -> dict:
     elif target.exists() or target.is_symlink():
         raise ReachError(BAD_INPUT, f"{target}: not an Agent Reach link or copy; left it untouched")
     data = state.load()
-    data["skill"]["links"] = [r for r in data["skill"]["links"] if r["path"] != str(target)]
+    data["skill"]["links"] = [
+        r for r in data["skill"]["links"] if not _same_skills_dir(Path(r["path"]).parent, target_dir)
+    ]
     _forget_unlinked(data, target_dir)
+    # Keep both names opted out if the directory symlink later disappears.
     data["skill"]["unlinked"].append(str(target_dir))
+    if str(target_dir) != real:
+        data["skill"]["unlinked"].append(real)
     state.save(data)
     return skill_status()
 
