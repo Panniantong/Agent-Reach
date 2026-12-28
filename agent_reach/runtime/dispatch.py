@@ -219,6 +219,12 @@ def run_action(
     from . import public_web
 
     public_only = only_backend == public_web.BACKEND and bool(action.public_web)
+    site_options = [p.name for p in action.params if p.site_only and clean[p.name] is not None]
+    if public_only and site_options:
+        message = f"public-web cannot apply {', '.join(site_options)}; use the site backend"
+        return envelope(channel=channel.name, action=action_name, elapsed_ms=elapsed(),
+                        error=ReachError(BAD_INPUT, message))
+    allow_public = bool(action.public_web) and only_backend is None and not site_options
     backends = [b for b in action.backends if only_backend in (None, b[0]) or public_only]
     if not backends:
         return envelope(channel=channel.name, action=action_name, elapsed_ms=elapsed(),
@@ -232,7 +238,7 @@ def run_action(
         if limited:
             raise ReachError(RATE_LIMITED, limited["message"],
                              hint=f"Wait {limited['retry_after_seconds']} seconds before retrying this channel.")
-        public_first = bool(action.public_web) and only_backend is None and not _channel_added(channel)
+        public_first = allow_public and not _channel_added(channel)
         if public_first or public_only:
             budget = clock.remaining() if public_only else min(public_web.MAX_SECONDS, clock.remaining() / 2)
             public = public_web.attempt(channel, action, clean, timeout=budget)
@@ -294,7 +300,7 @@ def run_action(
         # final errors (bad input, login wall, rate limit, platform block, ...)
         # never fall back.
         failures = errors + cached_errors
-        if (action.public_web and only_backend is None and not public_first and failures
+        if (allow_public and not public_first and failures
                 and not any(e.code in FINAL_CODES for e in failures)
                 and any(e.code in (UPSTREAM_BROKEN, TIMEOUT) for e in failures)
                 and clock.remaining() > 0):
