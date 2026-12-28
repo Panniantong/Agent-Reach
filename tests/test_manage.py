@@ -21,6 +21,16 @@ from agent_reach.runtime.result import ReachError
 from agent_reach.utils.paths import home_dir
 
 
+@pytest.mark.parametrize(("lang", "terms", "block"), [
+    ("en", "terms", "block page"),
+    ("zh", "服务条款", "拦截页面"),
+])
+def test_skill_warns_against_using_reader_for_blocked_sites(lang, terms, block):
+    skill = manage.render_skill(lang)
+    assert "MUST USE" not in skill.split("---", 2)[1]
+    assert any("r.jina.ai" in line and terms in line and block in line for line in skill.splitlines())
+
+
 class _Base(Channel):
     description = "x"
     passes = True
