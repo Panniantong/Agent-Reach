@@ -13,6 +13,7 @@ import json
 import re
 import urllib.request
 from typing import Any
+from urllib.parse import urlsplit
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
@@ -32,6 +33,8 @@ from agent_reach.utils.url import host_matches
 from .base import Action, Channel, Param
 
 _BV_RE = re.compile(r"BV[0-9A-Za-z]{10}")
+#: Video pages the read action can parse: /video/BV<10 chars>, optionally followed by /...
+_VIDEO_PATH_RE = re.compile(r"^/video/BV[0-9A-Za-z]{10}(?:/|$)")
 _BILI_LOGIN_HINT = (
     "Bilibili subtitles need a login. Ask the user to run `agent-reach login bilibili` "
     "and scan the QR code themselves; never log in on their behalf."
@@ -225,7 +228,16 @@ class BilibiliChannel(Channel):
     def can_handle(self, url: str) -> bool:
         from agent_reach.utils.url import host_matches
 
-        return host_matches(url, "bilibili.com", "b23.tv")
+        if host_matches(url, "b23.tv"):
+            # Short links may point somewhere unknown until resolved; only the
+            # resolver in _bvid fetches them, so claim non-empty ones here.
+            return bool(urlsplit(url).path.strip("/"))
+        if not host_matches(url, "bilibili.com"):
+            return False
+        # Only claim video pages the read backend can parse. Articles, spaces,
+        # bangumi and av links fall through to the web reader, just as
+        # unreadable GitHub paths do.
+        return bool(_VIDEO_PATH_RE.match(urlsplit(url).path))
 
     # ── unified entry backends ──
 
