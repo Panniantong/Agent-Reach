@@ -38,9 +38,10 @@ def bounded_audio_duration(monkeypatch):
 
 
 class FakeResponse:
-    def __init__(self, status_code: int, text: str = ""):
+    def __init__(self, status_code: int, text: str = "", headers=None):
         self.status_code = status_code
         self.text = text
+        self.headers = headers or {}
 
     @property
     def ok(self) -> bool:
@@ -102,6 +103,134 @@ class TestTranscribeChunk:
             tr.transcribe_chunk(chunk_file, "azure", config=fake_config)
 
 
+class TestTranscribeChunkRetry:
+    @pytest.fixture
+    def sleeps(self, monkeypatch):
+        observed: List[float] = []
+        monkeypatch.setattr(tr.time, "sleep", observed.append)
+        return observed
+
+    def test_retries_transient_503_then_succeeds(self, monkeypatch, fake_config, chunk_file, sleeps):
+        fake_config.set("groq_api_key", "gsk_test")
+        replies = [FakeResponse(503, "upstream overloaded"), FakeResponse(200, "recovered")]
+        calls: List[str] = []
+
+        def fake_post(url, **kwargs):
+            calls.append(url)
+            return replies.pop(0)
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        assert tr.transcribe_chunk(chunk_file, "groq", config=fake_config) == "recovered"
+        assert calls == [tr.PROVIDERS["groq"]["endpoint"]] * 2
+        assert sleeps == [tr.RETRY_BASE_SECONDS]
+
+    def test_retries_connection_error_then_succeeds(self, monkeypatch, fake_config, chunk_file, sleeps):
+        fake_config.set("openai_api_key", "sk-test")
+        replies = [tr.requests.ConnectionError("connection reset"), FakeResponse(200, "ok")]
+
+        def fake_post(url, **kwargs):
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        assert tr.transcribe_chunk(chunk_file, "openai", config=fake_config) == "ok"
+        assert sleeps == [tr.RETRY_BASE_SECONDS]
+
+    def test_retries_timeout_then_succeeds(self, monkeypatch, fake_config, chunk_file, sleeps):
+        fake_config.set("groq_api_key", "gsk_test")
+        replies = [tr.requests.Timeout("read timed out"), FakeResponse(200, "ok")]
+
+        def fake_post(url, **kwargs):
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        assert tr.transcribe_chunk(chunk_file, "groq", config=fake_config) == "ok"
+        assert sleeps == [tr.RETRY_BASE_SECONDS]
+
+    def test_stops_after_max_attempts_with_exponential_backoff(
+        self, monkeypatch, fake_config, chunk_file, sleeps
+    ):
+        fake_config.set("groq_api_key", "gsk_test")
+        calls: List[str] = []
+
+        def fake_post(url, **kwargs):
+            calls.append(url)
+            return FakeResponse(500, "server error")
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        with pytest.raises(tr.TranscribeError, match="HTTP 500"):
+            tr.transcribe_chunk(chunk_file, "groq", config=fake_config)
+        assert len(calls) == tr.CHUNK_MAX_ATTEMPTS
+        assert sleeps == [1.0, 2.0]
+
+    def test_stops_after_max_attempts_for_connection_errors(
+        self, monkeypatch, fake_config, chunk_file, sleeps
+    ):
+        fake_config.set("groq_api_key", "gsk_test")
+        calls: List[str] = []
+
+        def fake_post(url, **kwargs):
+            calls.append(url)
+            raise tr.requests.ConnectionError("network down")
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        with pytest.raises(tr.TranscribeError, match="network error: network down"):
+            tr.transcribe_chunk(chunk_file, "groq", config=fake_config)
+        assert len(calls) == tr.CHUNK_MAX_ATTEMPTS
+        assert sleeps == [1.0, 2.0]
+
+    @pytest.mark.parametrize("retry_after, expected", [("4", 4.0), (" 0 ", 0.0), ("999", 10.0), ("bad", 1.0)])
+    def test_retry_after_header_is_bounded(
+        self, monkeypatch, fake_config, chunk_file, sleeps, retry_after, expected
+    ):
+        fake_config.set("groq_api_key", "gsk_test")
+        replies = [
+            FakeResponse(503, "busy", headers={"Retry-After": retry_after}),
+            FakeResponse(200, "ok"),
+        ]
+        monkeypatch.setattr(tr.requests, "post", lambda *a, **k: replies.pop(0))
+        assert tr.transcribe_chunk(chunk_file, "groq", config=fake_config) == "ok"
+        assert sleeps == [expected]
+
+    @pytest.mark.parametrize("status", [400, 401, 403, 404, 413, 422, 429])
+    def test_does_not_retry_non_transient_http_errors(
+        self, monkeypatch, fake_config, chunk_file, sleeps, status
+    ):
+        fake_config.set("groq_api_key", "gsk_test")
+        calls: List[int] = []
+
+        def fake_post(url, **kwargs):
+            calls.append(status)
+            return FakeResponse(status, "rejected")
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        with pytest.raises(tr.TranscribeError, match=f"HTTP {status}"):
+            tr.transcribe_chunk(chunk_file, "groq", config=fake_config)
+        assert len(calls) == 1
+        assert sleeps == []
+
+    def test_does_not_retry_non_transient_request_exception(
+        self, monkeypatch, fake_config, chunk_file, sleeps
+    ):
+        fake_config.set("groq_api_key", "gsk_test")
+        calls: List[int] = []
+
+        def fake_post(url, **kwargs):
+            calls.append(1)
+            raise tr.requests.TooManyRedirects("redirect loop")
+
+        monkeypatch.setattr(tr.requests, "post", fake_post)
+        with pytest.raises(tr.TranscribeError, match="network error: redirect loop"):
+            tr.transcribe_chunk(chunk_file, "groq", config=fake_config)
+        assert len(calls) == 1
+        assert sleeps == []
+
+
 # --- _transcribe_with_fallback ----------------------------------------- #
 
 
@@ -156,6 +285,7 @@ class TestFallback:
     def test_all_fail_raises_with_last_error(self, monkeypatch, fake_config, chunk_file):
         fake_config.set("groq_api_key", "gsk_test")
         fake_config.set("openai_api_key", "sk-test")
+        monkeypatch.setattr(tr.time, "sleep", lambda _seconds: None)
         monkeypatch.setattr(
             tr.requests,
             "post",
