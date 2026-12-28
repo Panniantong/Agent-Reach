@@ -19,6 +19,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-green.svg?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"></a>
   <a href="https://github.com/Panniantong/agent-reach/stargazers"><img src="https://img.shields.io/github/stars/Panniantong/agent-reach?style=for-the-badge" alt="GitHub Stars"></a>
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/Follow-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="Follow @iamneopan on X"></a>
 </p>
 
 <p align="center">
@@ -246,12 +247,14 @@ agent-reach read https://www.v2ex.com/t/123   # 링크에 맞는 채널 자동 �
 ## 연락처 및 협업
 
 - **사용 문의 / 커뮤니티**: 버그 제보나 새 채널 요청은 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)에 남겨 주세요. 일상적인 대화와 교류는 [Discord 커뮤니티](https://discord.gg/FN6hpGrYKg)에서 편하게 나눠요.
-- **협업 문의 / 가벼운 인사**: **neo@agent-reach.ai**로 메일을 보내시거나 아래 QR 코드로 위챗 친구 추가를 해 주세요 (신청할 때 어떤 일을 하고 계신지 간단히 적어 주시면 좋아요. 혹시 위챗 추가 제한에 걸려 등록이 안 되면 메일로 위챗 ID를 남겨 주세요. 제가 먼저 추가할게요):
+- **협업 문의 / 가벼운 인사**: X([**@iamneopan**](https://x.com/iamneopan))에서 편하게 말을 걸어 주시거나, **neo@agent-reach.ai**로 메일, 또는 아래 QR 코드로 위챗 친구 추가를 해 주세요 (신청할 때 어떤 일을 하고 계신지 간단히 적어 주시면 좋아요. 혹시 위챗 추가 제한에 걸려 등록이 안 되면 메일이나 X DM으로 위챗 ID를 남겨 주세요. 제가 먼저 추가할게요):
 
 <p align="center">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
+  &nbsp;&nbsp;
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/X-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="X @iamneopan"></a>
 </p>
 
 ## 공식 사이트와 설치 경로

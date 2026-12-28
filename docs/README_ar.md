@@ -21,6 +21,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-green.svg?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"></a>
   <a href="https://github.com/Panniantong/agent-reach/stargazers"><img src="https://img.shields.io/github/stars/Panniantong/agent-reach?style=for-the-badge" alt="GitHub Stars"></a>
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/Follow-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="Follow @iamneopan on X"></a>
 </p>
 
 <p align="center">
@@ -252,12 +253,14 @@ agent-reach read https://www.v2ex.com/t/123   # اختيار القناة من �
 ## التواصل والتعاون
 
 - **الاستفسارات والمجتمع**: إذا واجهت مشكلة أو رغبت في إضافة قناة جديدة، افتح بلاغًا في [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues). أما للدردشة اليومية وتبادل الخبرات، فمرحبًا بك في [مجتمعنا على Discord](https://discord.gg/FN6hpGrYKg).
-- **التعاون أو الدردشة معي**: راسلني على **<span dir="ltr">neo@agent-reach.ai</span>**، أو أضفني مباشرة على WeChat (اكتب لي باختصار عمّا تعمل عليه؛ وإذا قيّد WeChat طلبات الإضافة بسبب كثرتها، أرسل لي معرّف WeChat الخاص بك عبر البريد وسأضيفك أنا):
+- **التعاون أو الدردشة معي**: تواصل معي على X عبر [**<span dir="ltr">@iamneopan</span>**](https://x.com/iamneopan)، أو راسلني على **<span dir="ltr">neo@agent-reach.ai</span>**، أو أضفني مباشرة على WeChat (اكتب لي باختصار عمّا تعمل عليه؛ وإذا قيّد WeChat طلبات الإضافة بسبب كثرتها، أرسل لي معرّف WeChat الخاص بك عبر البريد أو رسالة خاصة على X وسأضيفك أنا):
 
 <p align="center" dir="ltr">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
+  &nbsp;&nbsp;
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/X-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="X @iamneopan"></a>
 </p>
 
 ## الموقع الرسمي وحزمة التثبيت
