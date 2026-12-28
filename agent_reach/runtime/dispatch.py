@@ -55,7 +55,7 @@ def _validate(action: Action, params: Dict[str, Any]) -> Dict[str, Any]:
                 value = p.type(value)
             except (TypeError, ValueError):
                 raise ReachError(BAD_INPUT, f"{p.name} must be {p.type.__name__}") from None
-        if p.type is int and p.name in {"limit", "page"} and (not isinstance(value, int) or value < 1):
+        if value is not None and p.type is int and p.name in {"limit", "page"} and (not isinstance(value, int) or value < 1):
             raise ReachError(BAD_INPUT, f"{p.name} must be a positive integer")
         clean[p.name] = value
     unknown = set(params) - {p.name for p in action.params}
@@ -218,6 +218,25 @@ def run_action(
 
     from . import public_web
 
+    policy = channel
+    if channel.name == "web" and action_name == "search" and ("baidu", "_baidu_search") in action.backends:
+        from agent_reach.channels.baidu import FILTERS, BaiduChannel, validate_search
+
+        filtered = any(clean.get(p.name) is not None for p in FILTERS)
+        # Exa 与百度不会互相重试，尤其不能在百度条件失效时返回无筛选的结果。
+        if only_backend is None:
+            only_backend = "baidu" if filtered else "exa"
+        if only_backend == "baidu":
+            try:
+                validate_search(clean)
+            except ReachError as invalid_filters:
+                return envelope(channel=channel.name, action=action_name, error=invalid_filters)
+            policy = BaiduChannel()
+        elif filtered:
+            return envelope(channel=channel.name, action=action_name,
+                            error=ReachError(BAD_INPUT, "这些搜索筛选条件需要 --backend baidu"))
+        else:
+            clean = {"query": clean["query"], "limit": clean["limit"]}
     public_only = only_backend == public_web.BACKEND and bool(action.public_web)
     backends = [b for b in action.backends if only_backend in (None, b[0]) or public_only]
     if not backends:
@@ -228,7 +247,7 @@ def run_action(
     errors: List[ReachError] = []
     cached_errors: List[ReachError] = []
     try:
-        limited = cooldown(channel.name)
+        limited = cooldown(policy.name)
         if limited:
             raise ReachError(RATE_LIMITED, limited["message"],
                              hint=f"Wait {limited['retry_after_seconds']} seconds before retrying this channel.")
@@ -244,10 +263,10 @@ def run_action(
             elif public_only:
                 raise ReachError(BAD_INPUT, "This input has no public web route; use a full supported URL")
         # Browser queries wait in line: a few per site and overall share the browser at once.
-        browser_action = any(b[0] in {"opencli", "boss-agent-cli"} for b in action.backends)
-        lock = query_slot(channel.name, clock) if browser_action else nullcontext()
+        browser_action = any(b[0] in {"opencli", "boss-agent-cli", "baidu"} for b in backends)
+        lock = query_slot(policy.name, clock) if browser_action else nullcontext()
         with lock:
-            limited = cooldown(channel.name)
+            limited = cooldown(policy.name)
             if limited:
                 raise ReachError(RATE_LIMITED, limited["message"])
             paced = False
@@ -263,7 +282,7 @@ def run_action(
                     errors.append(ReachError(TIMEOUT, "no time left for this backend"))
                     break
                 if browser_action and not paced:
-                    _pace_browser(channel.name, action_name, clock)
+                    _pace_browser(policy.name, action_name, clock)
                     paced = True
                 try:
                     items = _call_with_deadline(getattr(channel, method_name), clean, clock)
@@ -271,12 +290,12 @@ def run_action(
                     err = classify(exc)
                     attempts.append({"backend": label, "result": err.code, "message": err.message})
                     errors.append(err)
-                    _remember(channel, action_name, label, err)
+                    _remember(policy, action_name, label, err)
                     if err.code in FINAL_CODES:
                         break
                     continue
                 attempts.append({"backend": label, "result": "ok"})
-                _remember(channel, action_name, label, None)
+                _remember(policy, action_name, label, None)
                 return envelope(
                     channel=channel.name,
                     action=action_name,

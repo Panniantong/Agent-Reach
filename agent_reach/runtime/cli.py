@@ -53,6 +53,7 @@ For agents:
   agent-reach channels [channel...]       list channels, actions, params (or just the named ones)
   agent-reach <channel> <action> [args]   e.g. agent-reach bilibili search python
   agent-reach read <url>                  read a link with the matching channel
+  agent-reach web search <query> --backend baidu [--time week] [--site gov.cn]
   Search/read try declared public web routes first; --backend selects a site tool
   --backend public-web                  public access only; no browser fallback
 
@@ -133,7 +134,10 @@ def _emit(payload: dict) -> int:
 def _usage(channel: Channel, action: Action) -> str:
     parts = ["agent-reach", channel.name, action.name]
     for p in action.params:
-        parts.append(f"<{p.name}>" if p.required else f"[--{p.name} {p.name.upper()}]")
+        if p.name == "exact":
+            parts.append("[--exact]")
+        else:
+            parts.append(f"<{p.name}>" if p.required else f"[--{p.name} {p.name.upper()}]")
     return " ".join(parts)
 
 
@@ -148,7 +152,10 @@ def _parse_action_args(action: Action, args: Sequence[str]) -> Dict[str, object]
             # Join extra words so an unquoted multi-word query still works.
             parser.add_argument(p.name, nargs="+" if p.type is str else None)
         else:
-            parser.add_argument(f"--{p.name}", dest=p.name, default=None)
+            if p.name == "exact":
+                parser.add_argument("--exact", dest=p.name, action="store_const", const="true")
+            else:
+                parser.add_argument(f"--{p.name}", dest=p.name, default=None)
     parser.add_argument("--backend", choices=[b[0] for b in action.backends] +
                         (["public-web"] if action.public_web else []), default=None)
     parser.add_argument("--timeout", type=float, default=action.timeout or DEFAULT_TIMEOUT)
