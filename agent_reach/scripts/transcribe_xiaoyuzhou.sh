@@ -1,9 +1,9 @@
 #!/bin/bash
 # 小宇宙播客转文字脚本
 # 用法: bash transcribe.sh [--polish] <小宇宙链接> [输出文件路径]
-# 环境变量: GROQ_API_KEY (必须)
+# 环境变量: GROQ_API_KEY (必须), GROQ_POLISH_MODEL (可选，默认 llama-3.3-70b-versatile，404 时换 llama-3.1-8b-instant)
 #
-# --polish: 转录后调用 Groq Llama 3.3 70B 给文稿补中文标点+合理分段
+# --polish: 转录后调用 Groq 对话模型给文稿补中文标点+合理分段（限流时按 Retry-After 重试）
 #           （Whisper 对中文标点支持较弱，开启后阅读体验显著更好）
 
 set -e
@@ -284,24 +284,30 @@ for i in $(seq 0 $((NUM_CHUNKS - 1))); do
     echo "✅ ($CHARS 字)"
 done
 
-# Step 6.5 (可选): 用 Llama 3.3 70B 给文稿补标点+分段
+# Step 6.5 (可选): 用 Groq 给文稿补标点+分段
 if [ "$POLISH" = "1" ]; then
     ensure_python || exit 1
-    echo "✨ 正在润色（Llama 3.3 70B 加标点+分段）..."
+    echo "✨ 正在润色（Groq 加标点+分段）..."
     for i in $(seq 0 $((NUM_CHUNKS - 1))); do
         echo -n "   段 $((i+1))/$NUM_CHUNKS... "
         IN_FILE="$WORK_DIR/transcript_${i}.txt" \
         OUT_FILE="$WORK_DIR/polished_${i}.txt" \
         GROQ_API_KEY="$GROQ_API_KEY" \
-        "${PYTHON_CMD[@]}" <<'PY'
-import json, os, sys, urllib.request, urllib.error
+        "${PYTHON_CMD[@]}" -X utf8 <<'PY'
+import json, os, sys, time, urllib.request, urllib.error
 
 KEY = os.environ["GROQ_API_KEY"]
 IN = os.environ["IN_FILE"]
 OUT = os.environ["OUT_FILE"]
+API_BASE = os.environ.get("GROQ_API_BASE", "https://api.groq.com").rstrip("/")
 
-MODEL = "llama-3.3-70b-versatile"
+# 首选非推理指令模型；GROQ_POLISH_MODEL 可覆盖。已下线的模型返回 404 时自动换下一个。
+MODELS = []
+for _m in (os.environ.get("GROQ_POLISH_MODEL"), "llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+    if _m and _m not in MODELS:
+        MODELS.append(_m)
 MAX_DEPTH = 3
+MAX_429_RETRIES = 3
 PROMPT_TMPL = (
     "以下是一段中文普通话播客的语音转写片段，由于 Whisper 对中文标点支持较弱，"
     "整段几乎没有标点。请你**只做一件事**：在合适位置补充中文标点（，。！？：；），"
@@ -314,19 +320,19 @@ PROMPT_TMPL = (
     "原文：\n{}"
 )
 
-def call_groq(text):
+def _post(text, model):
     body = json.dumps({
-        "model": MODEL,
+        "model": model,
         "temperature": 0.2,
         "max_completion_tokens": 8192,
         "messages": [{"role": "user", "content": PROMPT_TMPL.format(text)}],
-    }).encode()
+    }, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
+        API_BASE + "/openai/v1/chat/completions",
         data=body,
         headers={
             "Authorization": f"Bearer {KEY}",
-            "Content-Type": "application/json",
+            "Content-Type": "application/json; charset=utf-8",
             "User-Agent": "agent-reach-xiaoyuzhou/1.0",
         },
     )
@@ -340,17 +346,43 @@ def call_groq(text):
         resp["choices"][0].get("finish_reason"),
     )
 
+def call_groq(text):
+    last_unavailable = None
+    for model in MODELS:
+        for attempt in range(MAX_429_RETRIES + 1):
+            try:
+                return _post(text, model)
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode(errors="replace")[:200]
+                if 400 <= e.code < 500 and any(
+                    word in detail.lower() for word in ("model", "does not exist", "deprecated", "decommission")
+                ):
+                    last_unavailable = f"HTTP {e.code} {detail}"
+                    sys.stderr.write(f"polish: 模型 {model} 不可用（HTTP {e.code}），换下一个\n")
+                    break
+                if e.code == 429 and attempt < MAX_429_RETRIES:
+                    try:
+                        wait = float(e.headers.get("Retry-After", ""))
+                    except (TypeError, ValueError):
+                        wait = float(2 ** attempt)
+                    wait = min(max(wait, 0.0), 30.0)
+                    sys.stderr.write(f"polish: 触发限流（HTTP 429），{wait:g}s 后重试\n")
+                    time.sleep(wait)
+                    continue
+                raise RuntimeError(f"HTTP {e.code}: {detail}") from None
+    raise RuntimeError(last_unavailable or "no usable Groq model")
+
 def polish(text, depth=0):
     try:
         out, fr = call_groq(text)
-    except urllib.error.HTTPError as e:
-        sys.stderr.write(f"polish HTTP {e.code}: {e.read().decode(errors='replace')[:200]}\n")
-        return text  # fallback to raw
     except Exception as e:
         sys.stderr.write(f"polish error: {e}\n")
-        return text
-    if fr != "length" or depth >= MAX_DEPTH:
+        return text  # fallback to raw
+    if fr != "length":
         return out
+    if depth >= MAX_DEPTH:
+        sys.stderr.write("polish: 输出仍被截断，已达最大递归深度，保留原文\n")
+        return text
     # 输出被截断：从中点切两半递归处理
     mid = len(text) // 2
     return polish(text[:mid], depth + 1) + polish(text[mid:], depth + 1)
@@ -380,7 +412,7 @@ fi
     echo "时长: ${DURATION_MIN}分${DURATION_SEC}秒"
     echo "转录时间: $(date '+%Y-%m-%d %H:%M')"
     if [ "$POLISH" = "1" ]; then
-        echo "润色: Groq Llama 3.3 70B"
+        echo "润色: Groq LLM（模型可用 GROQ_POLISH_MODEL 覆盖）"
     fi
     echo ""
     echo "---"
