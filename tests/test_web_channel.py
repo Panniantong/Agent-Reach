@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agent_reach.channels.web import _UA, WebChannel
+from agent_reach.channels.web import _UA, WebChannel, _parse_jina
 from agent_reach.runtime.dispatch import run_action
 from agent_reach.runtime.result import BAD_INPUT, NOT_FOUND, RATE_LIMITED, UPSTREAM_BROKEN
 
@@ -390,3 +390,12 @@ def test_read_action_ignores_status_warnings_inside_page_content():
     with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))):
         out = run_action(WebChannel(), "read", {"target": "https://example.com/post"})
     assert out["ok"] is True
+
+
+def test_jina_empty_title_does_not_consume_next_header():
+    url = "https://example.com/"
+    body = f"Title: \nURL Source: {url}\nMarkdown Content:\nPublished Time: article text"
+    item = _parse_jina(url, body)
+    assert item["title"] is None
+    assert item["published_at"] is None
+    assert item["text"] == "Published Time: article text"
