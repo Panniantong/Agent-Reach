@@ -162,7 +162,7 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
             if action.live_test is None or (search_only and action.name not in {"search", "jobs"}):
                 continue
             # Search acceptance exercises the same route as an agent command, once.
-            backends = [(None, None)] if search_only else action.backends
+            backends = [(None, None)] if search_only else ch.backends_for(action, dict(action.live_test))
             for label, _ in backends:
                 out = run_action(ch, action.name, dict(action.live_test), timeout=timeout, only_backend=label)
                 label = out.get("backend") or label or (out["meta"]["attempts"][-1]["backend"] if out["meta"]["attempts"] else None)
