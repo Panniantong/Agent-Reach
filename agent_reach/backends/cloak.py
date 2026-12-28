@@ -33,10 +33,15 @@ def setup() -> dict:
     return {**result, "python": str(python), "backend": "cloakbrowser"}
 
 
-if __name__ == "__main__":
-    from cloakbrowser.config import PLATFORM_CHROMIUM_VERSIONS, get_binary_path, get_platform_tag
-    version = PLATFORM_CHROMIUM_VERSIONS[get_platform_tag()]
-    binary = get_binary_path(version)
-    if not binary.is_file():
+def binary_details() -> dict:
+    """Return the binary cloakbrowser resolves for the current license."""
+    from cloakbrowser import binary_info
+
+    info = binary_info()
+    if not info.get("installed") or not info.get("binary_path"):
         raise SystemExit("CloakBrowser binary is missing")
-    print(json.dumps({"executable": str(binary), "version": version}))
+    return {"executable": info["binary_path"], "version": info["version"]}
+
+
+if __name__ == "__main__":
+    print(json.dumps(binary_details()))
