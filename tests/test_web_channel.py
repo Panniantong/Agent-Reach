@@ -16,7 +16,13 @@ import pytest
 
 from agent_reach.channels.web import _UA, WebChannel
 from agent_reach.runtime.dispatch import run_action
-from agent_reach.runtime.result import BAD_INPUT, NOT_FOUND, RATE_LIMITED, UPSTREAM_BROKEN
+from agent_reach.runtime.result import (
+    BAD_INPUT,
+    NOT_FOUND,
+    PLATFORM_BLOCKED,
+    RATE_LIMITED,
+    UPSTREAM_BROKEN,
+)
 
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
@@ -280,6 +286,49 @@ def test_read_rejects_high_confidence_antibot_pages(body):
             channel.read("https://example.com/protected")
 
     mock_open.assert_called_once()
+
+
+@pytest.mark.parametrize("jina_warning", ["", "Warning: This page maybe requiring CAPTCHA\n\n"])
+@pytest.mark.parametrize("url", ["https://mp.weixin.qq.com/s/example-article", "https://MP.WEIXIN.QQ.COM/s/example-article"])
+def test_wechat_verification_page_is_reported_as_blocked(jina_warning, url):
+    # A de-identified example of Jina's actual verification-page format.
+    body = (
+        f"Title: Weixin Official Accounts Platform\n\nURL Source: {url}\n\n"
+        f"{jina_warning}Markdown Content:\n\n"
+        "## 环境异常\n\n当前环境异常，完成验证后即可继续访问。\n\n"
+        "[去验证](https://mp.weixin.qq.com/mp/wappoc_appmsgcaptcha)\n"
+    )
+    with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))), patch(
+        "agent_reach.channels.web.http_request"
+    ) as exa:
+        out = run_action(WebChannel(), "read", {"target": url})
+
+    assert out["ok"] is False
+    assert out["error"]["code"] == PLATFORM_BLOCKED
+    assert out["items"] == []
+    assert [attempt["backend"] for attempt in out["meta"]["attempts"]] == ["jina"]
+    exa.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("url", "title"),
+    [
+        ("https://mp.weixin.qq.com/s/example-article", "微信驗證疑難排解"),
+        ("https://example.com/post", "Weixin Official Accounts Platform"),
+        ("https://mp.weixin.qq.com.example.com/post", "Weixin Official Accounts Platform"),
+    ],
+)
+def test_read_can_return_articles_discussing_wechat_verification(url, title):
+    text = (
+        "這篇文章說明微信出現「当前环境异常，完成验证后即可继续访问。」的情況。\n"
+        "[驗證頁範例](https://mp.weixin.qq.com/mp/wappoc_appmsgcaptcha)"
+    )
+    body = f"Title: {title}\n\nURL Source: {url}\n\nMarkdown Content:\n\n{text}\n"
+    with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))):
+        out = run_action(WebChannel(), "read", {"target": url})
+
+    assert out["ok"] is True
+    assert out["items"][0]["text"] == text
 
 
 @pytest.mark.parametrize(
