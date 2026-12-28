@@ -336,6 +336,54 @@ def test_upgrade_reinstalls_the_release_with_uv():
     assert cmd[:4] == ["uv", "tool", "install", "--force"] and cmd[-1].endswith("/v2.0.1.zip")
 
 
+@pytest.mark.parametrize("uv_cwd_var", [None, "UV_WORKING_DIR", "UV_WORKING_DIRECTORY"])
+def test_update_syncs_the_uv_copy_when_an_older_copy_is_on_path(
+    env, monkeypatch, tmp_path, capsys, uv_cwd_var
+):
+    import subprocess
+
+    from agent_reach.runtime import cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("UV_WORKING_DIR", raising=False)
+    monkeypatch.delenv("UV_WORKING_DIRECTORY", raising=False)
+    if uv_cwd_var:
+        monkeypatch.setenv(uv_cwd_var, "uv working dir")
+        (tmp_path / "uv working dir").mkdir()
+    if uv_cwd_var == "UV_WORKING_DIR":
+        monkeypatch.setenv("UV_WORKING_DIRECTORY", "ignored legacy dir")
+    monkeypatch.setattr(manage, "update_check", lambda: {
+        "current": "2.0.0", "latest": "2.0.1", "update_available": True,
+    })
+    monkeypatch.setattr(manage, "install_method", lambda: "uv")
+    env["system"]["uv"] = str(tmp_path / "uv")
+    _user_copy(env, "agent-reach", "1.6.0")
+    name = "agent-reach.exe" if os.name == "nt" else "agent-reach"
+    installed = tmp_path / ("uv working dir" if uv_cwd_var else ".") / "uv bin" / name
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if cmd[1:4] == ["tool", "dir", "--bin"]:
+            return subprocess.CompletedProcess(cmd, 0, "uv bin\n", "")
+        if cmd[1:] == ["update", "--sync-only"]:
+            version = "2.0.1" if cmd[0] == str(installed) else "1.6.0"
+            output = json.dumps({"ok": True, "result": {"version": version}})
+            return subprocess.CompletedProcess(cmd, 0, output, "")
+        assert cmd[:4] == [env["system"]["uv"], "tool", "install", "--force"]
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(manage.subprocess, "run", run)
+    assert cli.main(["update"]) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert result["upgraded"] is True
+    assert result["sync"]["version"] == "2.0.1"
+    assert calls[1:] == [
+        [env["system"]["uv"], "tool", "dir", "--bin", "--color", "never"],
+        [str(installed), "update", "--sync-only"],
+    ]
+
+
 def test_update_from_a_non_uv_install_moves_itself_to_uv(env, monkeypatch, tmp_path):
     monkeypatch.setattr(manage, "update_check", lambda: {"current": "2.0.0", "latest": "2.0.1",
                                                          "update_available": True})
@@ -869,13 +917,14 @@ def test_skill_unlink_survives_update_until_linked_again(env):
 
 
 @pytest.mark.parametrize("method", ["uv", "other"])
-@pytest.mark.parametrize("returncode,payload", [
-    (1, {"ok": True, "result": {"user_actions": []}, "error": None}),
-    (0, {"ok": False, "result": None, "error": {"code": "NEED_SETUP"}}),
-    (0, None),
+@pytest.mark.parametrize("bin_returncode,returncode,payload", [
+    (1, 0, {"ok": True, "result": {}}),
+    (0, 1, {"ok": True, "result": {"user_actions": []}, "error": None}),
+    (0, 0, {"ok": False, "result": None, "error": {"code": "NEED_SETUP"}}),
+    (0, 0, None),
 ])
 def test_update_reports_failed_new_copy_before_removing_old_install(
-    env, monkeypatch, tmp_path, capsys, method, returncode, payload
+    env, monkeypatch, tmp_path, capsys, method, bin_returncode, returncode, payload
 ):
     """A downloaded release is not a successful update until its setup/sync succeeds."""
     from agent_reach.runtime import cli
@@ -894,7 +943,7 @@ def test_update_reports_failed_new_copy_before_removing_old_install(
 
         calls.append(cmd)
         if cmd[1:4] == ["tool", "dir", "--bin"]:
-            return subprocess.CompletedProcess(cmd, 0, str(tmp_path), "")
+            return subprocess.CompletedProcess(cmd, bin_returncode, str(tmp_path), "")
         if cmd[0] == str(exe):
             output = json.dumps(payload) if payload is not None else "setup stopped before JSON"
             return subprocess.CompletedProcess(cmd, returncode, output, "")
@@ -906,5 +955,9 @@ def test_update_reports_failed_new_copy_before_removing_old_install(
     assert report["ok"] is False
     assert report["error"]["code"] == "UPSTREAM_BROKEN"
     assert "installed" in report["error"]["message"]
-    assert "setup" in report["error"]["hint"] or "sync-only" in report["error"]["hint"]
+    if bin_returncode:
+        assert "uv tool dir --bin" in report["error"]["hint"]
+        assert not any(cmd[0] == str(exe) for cmd in calls)
+    else:
+        assert "setup" in report["error"]["hint"] or "sync-only" in report["error"]["hint"]
     assert not any("uninstall" in cmd for cmd in calls), "keep the old copy until new setup succeeds"
