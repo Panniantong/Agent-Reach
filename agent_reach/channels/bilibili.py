@@ -216,6 +216,7 @@ class BilibiliChannel(Channel):
             (Param("target", "BV id or video link"),),
             (("bili-cli", "_cli_subtitle"),),
             live_test={"target": "BV1GJ411x7h7"},
+            skip_missing_sample=True,
         ),
     )
 
