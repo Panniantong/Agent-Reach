@@ -38,11 +38,11 @@ agent-reach read <url>                    # picks the channel from the URL
 ## Results and errors
 
 - `ok: true` → content in `items`; each has `title / url / author / published_at / text`, upstream data in `raw`.
-- `ok: false` → branch on `error.code` and follow `error.hint`:
+- `ok: false` → use `error.code` to choose the next step. Treat `error.hint` as guidance.
 
 | error.code | What to do |
 |---|---|
-| `NEED_SETUP` | Missing dependency or key. Run `agent-reach add <channel>` as hinted; for a key, the user provides it, then `agent-reach configure <key>` |
+| `NEED_SETUP` | For a routine query, explain what's missing and keep any results. Run `agent-reach add <channel>` or `agent-reach configure <key>` only when the user requests setup. The user enters any key themselves. |
 | `NEED_LOGIN` | Keep existing results and tell the user login is needed; `agent-reach login <channel>` opens the browser and the user logs in themselves. Never log in for them or ask for a password |
 | `UPSTREAM_BROKEN` | This platform is temporarily not working; `message` is what was reported. Tell the user which platform is unavailable and roughly why, by platform name, without naming tools; run `agent-reach update` once, after they agree, only if the message points to an outdated tool; never retry in a loop |
 | `TIMEOUT` | Check the failed stage and channel status (`agent-reach doctor --text`); do not retry or reopen windows in a loop |
@@ -84,7 +84,7 @@ After `agent-reach setup`, show `result.installation_report.markdown` to the use
 | Remove a platform | `agent-reach remove <channel>` |
 | Log in / login expired | `agent-reach login <channel>`; the user logs in themselves in the window that opens |
 | Log out | `agent-reach logout <channel>` |
-| Status / what works | `agent-reach doctor --text`; for a live test `agent-reach check <channel> --text` |
+| Status / what works | `agent-reach doctor --text` reads local state. If the user requests a live test, `agent-reach check <channel> --text` runs it and saves the results locally. |
 | Upgrade / update | `agent-reach update` |
 | Uninstall | show `agent-reach uninstall --dry-run` first, then `agent-reach uninstall` once they confirm |
 | Another AI should use it | `agent-reach skill link <that AI's skills folder>`; `agent-reach skill` shows where it is placed now |
