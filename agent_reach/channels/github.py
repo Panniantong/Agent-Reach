@@ -110,6 +110,27 @@ def _repo_item(repo: dict, readme: str | None = None) -> dict:
     )
 
 
+def _release_item(release: dict) -> dict:
+    assets = release.get("assets") or []
+    return make_item(
+        title=release.get("name") or release.get("tag_name"),
+        url=release.get("html_url"),
+        author=(release.get("author") or {}).get("login"),
+        published_at=release.get("published_at") or release.get("created_at"),
+        text=release.get("body"),
+        raw={
+            "tag_name": release.get("tag_name"),
+            "name": release.get("name"),
+            "draft": bool(release.get("draft")),
+            "prerelease": bool(release.get("prerelease")),
+            "published_at": release.get("published_at"),
+            "created_at": release.get("created_at"),
+            "target_commitish": release.get("target_commitish"),
+            "assets": [a.get("name") for a in assets if isinstance(a, dict) and a.get("name")],
+        },
+    )
+
+
 class GitHubChannel(Channel):
     name = "github"
     description = "GitHub 仓库和代码"
@@ -133,7 +154,23 @@ class GitHubChannel(Channel):
             (("gh", "_gh_read"), ("github-api", "_api_read")),
             live_test={"target": "yt-dlp/yt-dlp"},
         ),
+        Action(
+            "releases",
+            "List a repository's recent releases with release notes",
+            (
+                Param("repo", "owner/repo or a github.com repository link"),
+                Param("limit", "max releases", required=False, type=int, default=5),
+            ),
+            (("gh", "_gh_releases"), ("github-api", "_api_releases")),
+            live_test={"repo": "yt-dlp/yt-dlp", "limit": 2},
+        ),
     )
+
+    def validate_params(self, action: str, params: dict) -> None:
+        if action == "releases":
+            _, _, number = _parse_target(str(params["repo"]))
+            if number is not None:
+                raise ReachError(BAD_INPUT, "releases needs a repository, not an issue or PR link")
 
     def can_handle(self, url: str) -> bool:
         from agent_reach.utils.url import host_matches
@@ -155,6 +192,18 @@ class GitHubChannel(Channel):
         path = "/search/repositories?" + urlencode({"q": query, "per_page": limit})
         data = json.loads(get(path, timeout))
         return [_repo_item(r) for r in data.get("items", [])[:limit]]
+
+    @staticmethod
+    def _releases(get, repo: str, limit: int, timeout: float) -> list:
+        owner, name, number = _parse_target(repo)
+        if number is not None:
+            raise ReachError(BAD_INPUT, "releases needs a repository, not an issue or PR link")
+        per_page = min(limit, 100)
+        data = json.loads(get(f"/repos/{owner}/{name}/releases?" + urlencode({"per_page": per_page}), timeout))
+        if not isinstance(data, list):
+            raise ReachError(UPSTREAM_BROKEN, "GitHub API returned an unexpected releases response")
+        releases = [r for r in data if isinstance(r, dict)]
+        return [_release_item(r) for r in releases[:limit]]
 
     @staticmethod
     def _read(get, target: str, timeout: float) -> list:
@@ -201,3 +250,9 @@ class GitHubChannel(Channel):
 
     def _api_read(self, *, target: str, timeout: float) -> list:
         return self._read(_api_get, target, timeout)
+
+    def _gh_releases(self, *, repo: str, limit: int, timeout: float) -> list:
+        return self._releases(_gh_get, repo, limit, timeout)
+
+    def _api_releases(self, *, repo: str, limit: int, timeout: float) -> list:
+        return self._releases(_api_get, repo, limit, timeout)
