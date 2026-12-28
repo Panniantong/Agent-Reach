@@ -30,6 +30,7 @@
 <p align="center" dir="ltr">
   <a href="../README.md">简体中文</a> &ensp;
   <a href="README_en.md">English</a> &ensp;
+  <a href="README_fr.md">Fran?ais</a> &ensp;
   <a href="README_ja.md">日本語</a> &ensp;
   <a href="README_ko.md">한국어</a> &ensp;
   <a href="README_es.md">Español</a> &ensp;

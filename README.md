@@ -28,6 +28,7 @@
 <p align="center" dir="ltr">
   <strong>简体中文</strong> &ensp;
   <a href="docs/README_en.md">English</a> &ensp;
+  <a href="docs/README_fr.md">Fran?ais</a> &ensp;
   <a href="docs/README_ja.md">日本語</a> &ensp;
   <a href="docs/README_ko.md">한국어</a> &ensp;
   <a href="docs/README_es.md">Español</a> &ensp;
