@@ -21,7 +21,7 @@ from agent_reach import __version__
 from agent_reach.utils.paths import home_dir
 
 from . import state, tools, update_notice
-from .result import BAD_INPUT, NEED_SETUP, UPSTREAM_BROKEN, ReachError
+from .result import BAD_INPUT, NEED_SETUP, TIMEOUT, UPSTREAM_BROKEN, ReachError
 
 REPO = update_notice.REPO
 CHECK_FRESH_SECONDS = 24 * 3600
@@ -812,6 +812,22 @@ def upgrade_command(version: str) -> List[str]:
     return ["uv", "tool", "install", "--force", _source(version)]
 
 
+def _install_release(uv: str, version: str) -> None:
+    cmd = upgrade_command(version)
+    try:
+        proc = subprocess.run([uv, *cmd[1:]], capture_output=True, text=True, timeout=900)
+    except FileNotFoundError:
+        raise ReachError(NEED_SETUP, "uv is not on PATH",
+                         hint="Install uv: https://docs.astral.sh/uv/getting-started/installation/") from None
+    except subprocess.TimeoutExpired:
+        raise ReachError(TIMEOUT, "uv timed out installing the Agent Reach release") from None
+    except OSError as exc:
+        raise ReachError(UPSTREAM_BROKEN, f"Could not start uv: {exc.strerror or type(exc).__name__}") from None
+    if proc.returncode != 0:
+        raise ReachError(UPSTREAM_BROKEN, f"upgrade failed: {proc.stderr.strip()[-300:]}",
+                         hint=f"Run manually: {' '.join(cmd)}")
+
+
 UNINSTALL_PROGRAM = "uv tool uninstall agent-reach"
 
 
@@ -913,11 +929,7 @@ def _move_to_uv(info: dict) -> dict:
         raise ReachError(NEED_SETUP, "uv could not be installed",
                          hint="Install uv: https://docs.astral.sh/uv/getting-started/installation/")
     newest = update_notice.version_tuple(info["latest"]) >= update_notice.version_tuple(__version__)
-    cmd = upgrade_command(info["latest"] if newest else __version__)
-    proc = subprocess.run([uv, *cmd[1:]], capture_output=True, text=True, timeout=900)
-    if proc.returncode != 0:
-        raise ReachError(UPSTREAM_BROKEN, f"upgrade failed: {proc.stderr.strip()[-300:]}",
-                         hint=f"Run manually: {' '.join(cmd)}")
+    _install_release(uv, info["latest"] if newest else __version__)
     bin_dir = subprocess.run([uv, "tool", "dir", "--bin"], capture_output=True, text=True, timeout=60).stdout.strip()
     exe = Path(bin_dir) / ("agent-reach.exe" if os.name == "nt" else "agent-reach")
     child = [str(exe), "setup"] if fresh else [str(exe), "update", "--sync-only"]
@@ -946,16 +958,7 @@ def update(check_only: bool = False) -> dict:
     if method == "other":
         return _move_to_uv(info)
     if info["update_available"] and method != "editable":
-        cmd = upgrade_command(info["latest"])
-        run = [tools.resolve("uv") or cmd[0], *cmd[1:]]
-        try:
-            proc = subprocess.run(run, capture_output=True, text=True, timeout=900)
-        except FileNotFoundError:
-            raise ReachError(NEED_SETUP, "uv is not on PATH",
-                             hint="Install uv: https://docs.astral.sh/uv/getting-started/installation/") from None
-        if proc.returncode != 0:
-            raise ReachError(UPSTREAM_BROKEN, f"upgrade failed: {proc.stderr.strip()[-300:]}",
-                             hint=f"Run manually: {' '.join(cmd)}")
+        _install_release(tools.resolve("uv") or "uv", info["latest"])
         exe = shutil.which("agent-reach") or sys.argv[0]
         synced = _finish_update([exe, "update", "--sync-only"])
         return {**info, "upgraded": True, "method": method, "sync": synced,
