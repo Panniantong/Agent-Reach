@@ -19,6 +19,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-green.svg?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"></a>
   <a href="https://github.com/Panniantong/agent-reach/stargazers"><img src="https://img.shields.io/github/stars/Panniantong/agent-reach?style=for-the-badge" alt="GitHub Stars"></a>
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/Follow-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="Follow @iamneopan on X"></a>
 </p>
 
 <p align="center">
@@ -242,12 +243,14 @@ Star 一下，下次需要的时候能找到。⭐
 ## 联系与合作
 
 - **使用问题 / 社区交流**：遇到报错或想要新渠道请直接提 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)，日常交流欢迎来 [Discord 社区](https://discord.gg/FN6hpGrYKg)。
-- **业务合作 / 找我聊聊**：发邮件到 **neo@agent-reach.ai**，或者直接加我微信（加的时候顺手备注下你在做什么就行；要是赶上微信提示添加频繁加不上，发封邮件留个微信号，我加你）：
+- **业务合作 / 找我聊聊**：欢迎在 X 找我 [**@iamneopan**](https://x.com/iamneopan)、发邮件到 **neo@agent-reach.ai**，或者直接加我微信（加的时候顺手备注下你在做什么就行；要是赶上微信提示添加频繁加不上，发封邮件或 X 私信留个微信号，我加你）：
 
 <p align="center">
   <img src="docs/wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-加入社区-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="加入 Agent Reach Discord 社区"></a>
+  &nbsp;&nbsp;
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/X-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="X @iamneopan"></a>
 </p>
 
 ## 官方唯一网站与安装说明

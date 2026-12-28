@@ -19,6 +19,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-green.svg?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"></a>
   <a href="https://github.com/Panniantong/agent-reach/stargazers"><img src="https://img.shields.io/github/stars/Panniantong/agent-reach?style=for-the-badge" alt="GitHub Stars"></a>
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/Follow-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="Follow @iamneopan on X"></a>
 </p>
 
 <p align="center">
@@ -246,12 +247,14 @@ Agent Reach は私も毎日使っています。これからもこまめに手�
 ## お問い合わせ・協業
 
 - **使い方の質問・コミュニティ**：不具合の報告や新しいチャンネルのリクエストは [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues) まで。普段の交流は [Discord コミュニティ](https://discord.gg/FN6hpGrYKg) へお気軽にどうぞ。
-- **協業のご相談・雑談**：**neo@agent-reach.ai** までメールいただくか、下の QR コードから WeChat で友だち追加してください（申請時に取り組んでいることを一言添えてもらえると嬉しいです。もし WeChat の追加制限でうまくいかない場合は、メールに WeChat ID を書いて送っていただければこちらから追加します）：
+- **協業のご相談・雑談**：X（[**@iamneopan**](https://x.com/iamneopan)）で気軽に声をかけていただくか、**neo@agent-reach.ai** までメール、または下の QR コードから WeChat で友だち追加してください（申請時に取り組んでいることを一言添えてもらえると嬉しいです。もし WeChat の追加制限でうまくいかない場合は、メールか X の DM で WeChat ID を送っていただければこちらから追加します）：
 
 <p align="center">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
+  &nbsp;&nbsp;
+  <a href="https://x.com/iamneopan"><img src="https://img.shields.io/badge/X-@iamneopan-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="X @iamneopan"></a>
 </p>
 
 ## 公式サイトとインストール元
