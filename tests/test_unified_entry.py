@@ -365,6 +365,45 @@ def test_v2ex_topic_id_forms():
         _parse_topic_id("https://example.com/t/1000")
 
 
+def test_read_v2ex_node_link_default_limit(capsys, monkeypatch):
+    calls = []
+
+    def get_json(url):
+        calls.append(url)
+        return [{"title": f"Topic {i}"} for i in range(12)]
+
+    monkeypatch.setattr("agent_reach.channels.v2ex._get_json", get_json)
+    code, out = _run(capsys, ["read", "https://V2EX.com/go/python/?p=1#top"])
+
+    assert code == 0
+    assert (out["channel"], out["action"]) == ("v2ex", "read")
+    assert [item["title"] for item in out["items"]] == [f"Topic {i}" for i in range(10)]
+    assert calls == ["https://www.v2ex.com/api/topics/show.json?node_name=python&page=1"]
+
+
+def test_read_v2ex_member_link_uses_profile(capsys, monkeypatch):
+    calls = []
+
+    def get_json(url):
+        calls.append(url)
+        return {"id": 1, "username": "ExampleUser", "bio": "Example bio"}
+
+    monkeypatch.setattr("agent_reach.channels.v2ex._get_json", get_json)
+    code, out = _run(capsys, ["read", "https://www.v2ex.com/member/ExampleUser"])
+
+    assert code == 0
+    assert out["items"][0]["text"] == "Example bio"
+    assert calls == ["https://www.v2ex.com/api/members/show.json?username=ExampleUser"]
+
+
+@pytest.mark.parametrize("url", ["https://example.com/go/python", "https://v2ex.com/member/user/topics"])
+def test_v2ex_read_rejects_unrelated_links(capsys, monkeypatch, url):
+    monkeypatch.setattr("agent_reach.channels.v2ex._get_json", lambda url: pytest.fail(url))
+    code, out = _run(capsys, ["v2ex", "read", url])
+    assert code == 1
+    assert out["error"]["code"] == "BAD_INPUT"
+
+
 # ── login state under ~/.agent-reach/sessions ──
 
 
