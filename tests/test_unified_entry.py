@@ -238,6 +238,24 @@ def test_check_fails_when_backend_returns_nothing(capsys, fake_cli):
     assert out["results"][0]["error"]["code"] == "EMPTY"
 
 
+@pytest.mark.parametrize("options, scope, message", [
+    ([], "all", "No live checks are available for the selected channels."),
+    (["--search"], "search", "No search or jobs checks are available for the selected channels."),
+])
+def test_check_explains_when_no_checks_are_available(capsys, options, scope, message):
+    args = ["check", "xiaoyuzhou", *options]
+    code, out = _run(capsys, args)
+    assert code == 1
+    assert out["ok"] is False
+    assert out["scope"] == scope
+    assert out["results"] == []
+    assert out["error"]["code"] == "BAD_INPUT"
+    assert out["error"]["message"] == message
+
+    assert unified.main([*args, "--text"]) == 1
+    assert message in capsys.readouterr().out
+
+
 def test_skill_command_links_a_skills_dir_and_reports_it(capsys, fake_cli):
     from agent_reach.utils.paths import home_dir
 
