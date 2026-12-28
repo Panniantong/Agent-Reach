@@ -53,6 +53,49 @@ def test_bare_403_is_not_classified_as_login():
     assert _opencli_error("HTTP 403 Forbidden", "").code != "NEED_LOGIN"
 
 
+def test_empty_reddit_search_succeeds_without_pausing_backend(monkeypatch):
+    from agent_reach.channels import reddit
+    from agent_reach.runtime import dispatch, state
+
+    responses = iter([
+        {"ok": True, "data": []},
+        {"ok": True, "data": [{"title": "python tip", "url": "https://www.reddit.com/r/python/comments/1/t/"}]},
+    ])
+    calls = Mock(side_effect=lambda *args, **kwargs: next(responses))
+    monkeypatch.setattr(reddit, "opencli_call", calls)
+    monkeypatch.setattr(dispatch, "_channel_added", lambda ch: True)
+    monkeypatch.setattr(dispatch, "_pace_browser", lambda *args, **kwargs: None)
+
+    first = dispatch.run_action(RedditChannel(), "search", {"query": "zqxvkwjplmtr83719", "limit": 5})
+    assert first["ok"] is True
+    assert first["items"] == []
+    assert dispatch.backend_pause(RedditChannel(), "search", "opencli") is None
+    assert not state.load().get("backend_health", {}).get("reddit", {}).get("search")
+
+    second = dispatch.run_action(RedditChannel(), "search", {"query": "python", "limit": 5})
+    assert second["ok"] is True
+    assert len(second["items"]) == 1
+    assert calls.call_count == 2
+
+
+def test_reddit_non_search_actions_still_treat_empty_as_upstream_broken(monkeypatch):
+    from agent_reach.channels import reddit
+    from agent_reach.runtime import dispatch
+    from agent_reach.runtime.result import UPSTREAM_BROKEN
+
+    monkeypatch.setattr(reddit, "opencli_call", lambda *args, **kwargs: {"ok": True, "data": []})
+    monkeypatch.setattr(dispatch, "_channel_added", lambda ch: True)
+    monkeypatch.setattr(dispatch, "_pace_browser", lambda *args, **kwargs: None)
+
+    for action, params in (
+        ("read", {"target": "https://www.reddit.com/r/python/comments/abc/title/"}),
+        ("subreddit", {"name": "python", "limit": 2}),
+    ):
+        result = dispatch.run_action(RedditChannel(), action, params, only_backend="opencli")
+        assert result["ok"] is False
+        assert result["error"]["code"] == UPSTREAM_BROKEN
+
+
 @pytest.mark.parametrize("backend,expected", [(None, "reddit"), ("jina", "web"), ("opencli", "reddit")])
 def test_read_url_defaults_to_public_web_and_preserves_explicit_browser(monkeypatch, capsys, backend, expected):
     import json
