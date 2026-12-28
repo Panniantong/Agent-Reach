@@ -232,16 +232,23 @@ def run_action(
         if limited:
             raise ReachError(RATE_LIMITED, limited["message"],
                              hint=f"Wait {limited['retry_after_seconds']} seconds before retrying this channel.")
-        public_first = bool(action.public_web) and only_backend is None and not _channel_added(channel)
+        public_only_action = bool(action.public_web) and all(b[0] == public_web.BACKEND for b in action.backends)
+        public_first = bool(action.public_web) and only_backend is None and (public_only_action or not _channel_added(channel))
         if public_first or public_only:
-            budget = clock.remaining() if public_only else min(public_web.MAX_SECONDS, clock.remaining() / 2)
-            public = public_web.attempt(channel, action, clean, timeout=budget)
+            use_full_budget = public_only or public_only_action
+            budget = clock.remaining() if use_full_budget else min(public_web.MAX_SECONDS, clock.remaining() / 2)
+            public_params = dict(clean)
+            if action_name == "search" and (clean.get("since") or clean.get("until")):
+                requested_limit = int(clean.get("limit") or 5)
+                public_params["limit"] = max(requested_limit, min(max(requested_limit * 4, 15), 25))
+            public = public_web.attempt(channel, action, public_params, timeout=budget)
             if public is not None:
                 attempts.extend(public["meta"]["attempts"])
-                if public["ok"] or public_only:
+                if public["ok"] or use_full_budget:
+                    public = channel.transform_public_result(action_name, clean, public)
                     public["meta"]["elapsed_ms"] = elapsed()
                     return public
-            elif public_only:
+            elif use_full_budget:
                 raise ReachError(BAD_INPUT, "This input has no public web route; use a full supported URL")
         # Browser queries wait in line: a few per site and overall share the browser at once.
         browser_action = any(b[0] in {"opencli", "boss-agent-cli"} for b in action.backends)

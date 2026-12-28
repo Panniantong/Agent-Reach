@@ -140,7 +140,7 @@ This table reflects the current open-source release.
 | v2ex | default | V2EX (Chinese tech forum) — hot topics, nodes, topics with replies, users | nothing |
 | bilibili | default | Bilibili (Chinese video platform) — search, video info, trending, subtitles | nothing; subtitles need a login (QR scan) |
 | reddit | optional | search posts, read text/comments, browse a subreddit | login |
-| linkedin | optional | search jobs, read job details | public jobs need nothing; in-site search needs a login |
+| linkedin | optional | search public posts (with timestamps & time filter), profile posts, search jobs, read job details | public posts/jobs need nothing; profile posts and in-site job search need a login |
 | xiaohongshu | optional | XiaoHongShu (RedNote) — search notes, read text, view comments | login |
 | xueqiu | optional | Xueqiu (Chinese stock community) — real-time quotes, stock search, hot posts, hot stocks | quotes need nothing; hot posts and stocks need a login |
 | boss | optional | BOSS Zhipin (Chinese job board) — job and JD search | login |

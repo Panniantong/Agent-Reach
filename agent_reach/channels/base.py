@@ -92,6 +92,10 @@ class Channel(ABC):
     def validate_params(self, action: str, params: dict) -> None:
         """Reject site-specific invalid input before installation or session setup."""
 
+    def transform_public_result(self, action: str, params: dict, result: dict) -> dict:
+        """Optional post-processing for public-web envelopes (keeps site rules in the channel)."""
+        return result
+
     def on_add(self) -> None:
         """Extra setup after tools are installed (e.g. register an MCP server)."""
 
