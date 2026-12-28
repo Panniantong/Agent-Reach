@@ -45,7 +45,7 @@
 
 ## الرعاة
 
-> [هل تودّ رعاية المشروع؟](mailto:pnt01@foxmail.com)
+> [هل تودّ رعاية المشروع؟](mailto:neo@agent-reach.ai)
 
 <details>
 <summary>عرض معلومات الرعاة</summary>
@@ -249,21 +249,16 @@ agent-reach read https://www.v2ex.com/t/123   # اختيار القناة من �
 
 [OpenCLI](https://github.com/jackwener/opencli) · [bili-cli](https://github.com/public-clis/bilibili-cli) · [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [Jina Reader](https://github.com/jina-ai/reader) · [Exa](https://exa.ai)
 
-## التواصل
+## التواصل والتعاون
 
-- 📧 **البريد الإلكتروني** · pnt01@foxmail.com
-
-## التعاون والانضمام إلى المجتمع
-
-إذا كنت مهتمًا بالتعاون أو ترغب في الانضمام إلى مجموعة النقاش، فأضفني على WeChat أو انضم إلى مجتمعنا على Discord.
+- **الاستفسارات والمجتمع**: إذا واجهت مشكلة أو رغبت في إضافة قناة جديدة، افتح بلاغًا في [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues). أما للدردشة اليومية وتبادل الخبرات، فمرحبًا بك في [مجتمعنا على Discord](https://discord.gg/FN6hpGrYKg).
+- **التعاون أو الدردشة معي**: راسلني على **<span dir="ltr">neo@agent-reach.ai</span>**، أو أضفني مباشرة على WeChat (اكتب لي باختصار عمّا تعمل عليه؛ وإذا قيّد WeChat طلبات الإضافة بسبب كثرتها، أرسل لي معرّف WeChat الخاص بك عبر البريد وسأضيفك أنا):
 
 <p align="center" dir="ltr">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
 </p>
-
-> للإبلاغ عن مشكلة أو اقتراح ميزة، استخدم [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues) لتسهيل متابعة طلبك.
 
 ## الموقع الرسمي وحزمة التثبيت
 

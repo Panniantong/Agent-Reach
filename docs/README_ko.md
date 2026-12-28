@@ -43,7 +43,7 @@
 
 ## ❤️ 후원사
 
-> [후원 문의](mailto:pnt01@foxmail.com)
+> [후원 문의](mailto:neo@agent-reach.ai)
 
 <details>
 <summary>후원사 소개 펼치기</summary>
@@ -243,21 +243,16 @@ agent-reach read https://www.v2ex.com/t/123   # 링크에 맞는 채널 자동 �
 
 [OpenCLI](https://github.com/jackwener/opencli) · [bili-cli](https://github.com/public-clis/bilibili-cli) · [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [Jina Reader](https://github.com/jina-ai/reader) · [Exa](https://exa.ai)
 
-## 연락처
+## 연락처 및 협업
 
-- 📧 **이메일** pnt01@foxmail.com
-
-## 협업 문의와 커뮤니티
-
-협업을 제안하거나 다른 사용자와 이야기를 나누고 싶다면 아래 QR 코드로 위챗에서 저를 친구로 추가하거나 Discord 커뮤니티에 참여해 주세요.
+- **사용 문의 / 커뮤니티**: 버그 제보나 새 채널 요청은 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)에 남겨 주세요. 일상적인 대화와 교류는 [Discord 커뮤니티](https://discord.gg/FN6hpGrYKg)에서 편하게 나눠요.
+- **협업 문의 / 가벼운 인사**: **neo@agent-reach.ai**로 메일을 보내시거나 아래 QR 코드로 위챗 친구 추가를 해 주세요 (신청할 때 어떤 일을 하고 계신지 간단히 적어 주시면 좋아요. 혹시 위챗 추가 제한에 걸려 등록이 안 되면 메일로 위챗 ID를 남겨 주세요. 제가 먼저 추가할게요):
 
 <p align="center">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
 </p>
-
-> 버그 제보나 기능 제안은 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)에 남겨 주세요. 처리 상황을 함께 확인하기 좋습니다.
 
 ## 공식 사이트와 설치 경로
 

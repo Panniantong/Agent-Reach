@@ -43,7 +43,7 @@
 
 ## ❤️ スポンサー
 
-> [スポンサー掲載のお問い合わせ](mailto:pnt01@foxmail.com)
+> [スポンサー掲載のお問い合わせ](mailto:neo@agent-reach.ai)
 
 <details>
 <summary>スポンサーの紹介を見る</summary>
@@ -243,21 +243,16 @@ Agent Reach は私も毎日使っています。これからもこまめに手�
 
 [OpenCLI](https://github.com/jackwener/opencli) · [bili-cli](https://github.com/public-clis/bilibili-cli) · [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [Jina Reader](https://github.com/jina-ai/reader) · [Exa](https://exa.ai)
 
-## お問い合わせ
+## お問い合わせ・協業
 
-- 📧 **メール**　pnt01@foxmail.com
-
-## 協業のご相談・コミュニティ
-
-協業のご相談やグループへの参加をご希望の方は、下の QR コードから WeChat で私を友だちに追加するか、Discord にご参加ください。
+- **使い方の質問・コミュニティ**：不具合の報告や新しいチャンネルのリクエストは [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues) まで。普段の交流は [Discord コミュニティ](https://discord.gg/FN6hpGrYKg) へお気軽にどうぞ。
+- **協業のご相談・雑談**：**neo@agent-reach.ai** までメールいただくか、下の QR コードから WeChat で友だち追加してください（申請時に取り組んでいることを一言添えてもらえると嬉しいです。もし WeChat の追加制限でうまくいかない場合は、メールに WeChat ID を書いて送っていただければこちらから追加します）：
 
 <p align="center">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
 </p>
-
-> 不具合の報告や機能のリクエストは、対応状況を確認しやすいよう [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues) にお寄せください。
 
 ## 公式サイトとインストール元
 
