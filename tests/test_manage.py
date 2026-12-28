@@ -686,6 +686,20 @@ def test_skill_one_real_copy_linked_only_for_present_ais(env):
     assert len(state.load()["skill"]["links"]) == 2
 
 
+def test_skill_links_opencode_and_antigravity_into_their_own_folders(env):
+    home = home_dir()
+    for d in (".config/opencode", ".gemini/config"):
+        (home / d).mkdir(parents=True)
+    result = manage.place_skill()
+    real = home / ".agents" / "skills" / "agent-reach"
+    for skills_dir in (home / ".config" / "opencode" / "skills", home / ".gemini" / "config" / "skills"):
+        target = skills_dir / "agent-reach"
+        assert (target.is_symlink() and os.path.realpath(target) == os.path.realpath(real)) or (
+            (target / "SKILL.md").is_file() and (target / "references" / "sessions.md").is_file()
+        )
+    assert {"opencode", "antigravity"} <= set(result["agents"])
+
+
 def test_skill_replaces_our_old_copy_but_not_a_foreign_one(env):
     home = home_dir()
     ours = home / ".claude" / "skills" / "agent-reach"

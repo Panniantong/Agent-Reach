@@ -401,6 +401,8 @@ def linked_agents() -> Dict[str, tuple]:
         "gemini-cli": (home / ".gemini", home / ".gemini" / "skills"),
         "github-copilot": (home / ".copilot", home / ".copilot" / "skills"),
         "windsurf": (home / ".codeium" / "windsurf", home / ".codeium" / "windsurf" / "skills"),
+        "opencode": (_config_home() / "opencode", _config_home() / "opencode" / "skills"),
+        "antigravity": (home / ".gemini" / "config", home / ".gemini" / "config" / "skills"),
     }
 
 
@@ -409,7 +411,6 @@ def native_agents() -> Dict[str, tuple]:
     home = home_dir()
     return {
         "codex": (home / ".codex", home / ".codex" / "skills"),
-        "opencode": (_config_home() / "opencode", _config_home() / "opencode" / "skills"),
     }
 
 
