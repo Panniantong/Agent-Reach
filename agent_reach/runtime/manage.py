@@ -25,6 +25,7 @@ from .result import BAD_INPUT, NEED_SETUP, UPSTREAM_BROKEN, ReachError
 
 REPO = update_notice.REPO
 CHECK_FRESH_SECONDS = 24 * 3600
+_CHECK_STOP_CODES = {"PLATFORM_BLOCKED", "RATE_LIMITED", "NEED_LOGIN"}
 
 #: Machine prerequisites a channel may list in `prereqs` (keys of tools.TOOLS).
 #: `add` installs them when the machine has none, without an admin password.
@@ -176,15 +177,18 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
                     "item_count": len(out["items"]), "attempts": out["meta"]["attempts"],
                     "access": out["meta"].get("access"),
                 })
-                if err and err["code"] in {"PLATFORM_BLOCKED", "RATE_LIMITED", "NEED_LOGIN"}:
+                if err and err["code"] in _CHECK_STOP_CODES:
                     break
     by_action: Dict[tuple, bool] = {}
     codes: Dict[tuple, str] = {}
     for r in results:
         key = (r["channel"], r["action"])
         by_action[key] = by_action.get(key, False) or r["passed"]
-        if not r["passed"] and key not in codes:
-            codes[key] = r["error"]["code"]
+        if not r["passed"]:
+            code = r["error"]["code"]
+            # The error that stopped the check takes precedence over earlier backend failures.
+            if key not in codes or code in _CHECK_STOP_CODES:
+                codes[key] = code
     signatures = {ch.name: fingerprint(ch.name) for ch in selected}
     def save_checks(data):
         for ch in selected:
