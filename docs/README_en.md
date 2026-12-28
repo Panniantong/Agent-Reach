@@ -43,7 +43,7 @@
 
 ## ❤️ Sponsors
 
-> [Want to appear here?](mailto:pnt01@foxmail.com)
+> [Want to appear here?](mailto:neo@agent-reach.ai)
 
 <details>
 <summary>Click to expand</summary>
@@ -239,21 +239,16 @@ Star it so you can find it next time you need it. ⭐
 
 [OpenCLI](https://github.com/jackwener/opencli) · [bili-cli](https://github.com/public-clis/bilibili-cli) · [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [Jina Reader](https://github.com/jina-ai/reader) · [Exa](https://exa.ai)
 
-## Contact
+## Contact & Collaboration
 
-- 📧 **Email:** pnt01@foxmail.com
-
-## Collaboration / community group
-
-For collaboration, or to join the community group, add me on WeChat, or join our Discord community:
+- **Questions / Community**: Hit a bug or want a new channel? Open a [GitHub Issue](https://github.com/Panniantong/Agent-Reach/issues). For everyday chat, come hang out in our [Discord community](https://discord.gg/FN6hpGrYKg).
+- **Business / Say Hi**: Email **neo@agent-reach.ai**, or add me on WeChat (just drop a quick note on what you're working on — if WeChat rate-limits friend requests, email me your WeChat ID and I'll add you):
 
 <p align="center">
   <img src="wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Agent Reach Discord community"></a>
 </p>
-
-> For bug reports and feature requests, please use [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues) — easier to track.
 
 ## Official Website & Package Disambiguation
 

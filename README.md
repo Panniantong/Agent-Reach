@@ -43,7 +43,7 @@
 
 ## ❤️赞助商
 
-> [想出现在这里？](mailto:pnt01@foxmail.com)
+> [想出现在这里？](mailto:neo@agent-reach.ai)
 
 <details>
 <summary>点击展开</summary>
@@ -239,21 +239,16 @@ Star 一下，下次需要的时候能找到。⭐
 
 [OpenCLI](https://github.com/jackwener/opencli) · [bili-cli](https://github.com/public-clis/bilibili-cli) · [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [Jina Reader](https://github.com/jina-ai/reader) · [Exa](https://exa.ai)
 
-## 联系
+## 联系与合作
 
-- 📧 **Email:** pnt01@foxmail.com
-
-## 业务合作 / 交流群
-
-有相关合作，或者想加交流群，加我微信，或直接加入 Discord 社区：
+- **使用问题 / 社区交流**：遇到报错或想要新渠道请直接提 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)，日常交流欢迎来 [Discord 社区](https://discord.gg/FN6hpGrYKg)。
+- **业务合作 / 找我聊聊**：发邮件到 **neo@agent-reach.ai**，或者直接加我微信（加的时候顺手备注下你在做什么就行；要是赶上微信提示添加频繁加不上，发封邮件留个微信号，我加你）：
 
 <p align="center">
   <img src="docs/wechat-group-qr.jpg" width="280" alt="WeChat QR">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-加入社区-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="加入 Agent Reach Discord 社区"></a>
 </p>
-
-> Bug 反馈和功能请求请用 [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues)，更容易跟踪。
 
 ## 官方唯一网站与安装说明
 

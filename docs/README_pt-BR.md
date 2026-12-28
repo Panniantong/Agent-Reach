@@ -43,7 +43,7 @@
 
 ## ❤️ Patrocinadores
 
-> [Quer aparecer aqui?](mailto:pnt01@foxmail.com)
+> [Quer aparecer aqui?](mailto:neo@agent-reach.ai)
 
 <details>
 <summary>Ver patrocinadores</summary>
@@ -244,21 +244,16 @@ Dê uma estrela no GitHub para encontrar o repositório com facilidade quando pr
 
 [OpenCLI](https://github.com/jackwener/opencli) · [bili-cli](https://github.com/public-clis/bilibili-cli) · [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [Jina Reader](https://github.com/jina-ai/reader) · [Exa](https://exa.ai)
 
-## Contato
+## Contato e parcerias
 
-- 📧 **E-mail** · pnt01@foxmail.com
-
-## Parcerias e comunidade
-
-Para conversar sobre parcerias ou conhecer a comunidade, me adicione no WeChat ou entre no nosso servidor do Discord.
+- **Dúvidas e comunidade**: Encontrou um bug ou quer sugerir um novo canal? Abra uma issue no [GitHub Issues](https://github.com/Panniantong/Agent-Reach/issues). Para trocar ideia no dia a dia, chegue na nossa [comunidade do Discord](https://discord.gg/FN6hpGrYKg).
+- **Parcerias ou bater um papo**: Mande um e-mail para **neo@agent-reach.ai** ou me adicione no WeChat (mande uma nota rápida dizendo no que você está trabalhando; se o WeChat limitar o pedido por excesso de adições, me envie seu ID do WeChat por e-mail que eu adiciono você):
 
 <p align="center">
   <img src="wechat-group-qr.jpg" width="280" alt="Código QR do WeChat">
   &nbsp;&nbsp;
   <a href="https://discord.gg/FN6hpGrYKg"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Entre na comunidade do Agent Reach no Discord"></a>
 </p>
-
-> Encontrou um erro ou quer sugerir uma função? Abra uma issue no [GitHub](https://github.com/Panniantong/Agent-Reach/issues) para acompanharmos o pedido.
 
 ## Site oficial e pacote de instalação
 
