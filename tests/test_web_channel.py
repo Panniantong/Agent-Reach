@@ -208,6 +208,12 @@ def test_read_decodes_utf8_body():
         "http://localhost./admin",
         "http://127.0.0.1\\example.com/private",
         "https://user:password@example.com/private",
+        "http://１２７.０.０.１/private",
+        "http://１６９.２５４.１６９.２５４/latest/meta-data",
+        "http://127.0。0。1/private",
+        "http://a.localhost。/admin",
+        "http://foo.ⓛⓞⓒⓐⓛⓗⓞⓢⓣ/admin",
+        "http://０１７７.0.0.1/private",
     ],
 )
 def test_read_rejects_non_public_urls_before_network(url):
@@ -218,6 +224,19 @@ def test_read_rejects_non_public_urls_before_network(url):
             channel.read(url)
 
     mock_open.assert_not_called()
+
+
+def test_normalize_public_http_url_accepts_schemeless_url_with_scheme_in_query():
+    from agent_reach.utils.url import normalize_public_http_url
+
+    assert (
+        normalize_public_http_url("example.com/share?next=https://other.com")
+        == "https://example.com/share?next=https://other.com"
+    )
+    assert (
+        normalize_public_http_url("https://münchen.de/path")
+        == "https://münchen.de/path"
+    )
 
 
 @pytest.mark.parametrize("url", ["https://8.8.8.8/page", "http://010.010.010.010/page"])
