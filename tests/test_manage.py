@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -588,6 +589,59 @@ def test_setup_text_displays_compact_capability_table_and_keeps_json_mode(env, c
     payload = json.loads(capsys.readouterr().out)
     assert payload['ok']
     assert payload['result']['installation_report']['markdown'] == text.split('\n完整报告已保存：')[0]
+
+
+def test_setup_reports_the_invoked_cli_and_confirmed_skill_locations(env, capsys, monkeypatch, tmp_path):
+    from agent_reach import cli
+
+    filename = "agent-reach.exe" if os.name == "nt" else "agent-reach"
+    launcher = Path("current `install`") / filename
+    monkeypatch.chdir(tmp_path)
+    launcher.parent.mkdir()
+    launcher.touch()
+    monkeypatch.setattr(sys, "argv", [str(launcher), "setup"])
+    env["system"]["agent-reach"] = str(tmp_path / "other install" / filename)
+
+    home = home_dir()
+    (home / ".claude").mkdir()
+    (home / ".codex").mkdir()
+    foreign = home / ".cursor" / "skills" / "agent-reach"
+    foreign.mkdir(parents=True)
+    (foreign / "SKILL.md").write_text("---\nname: someone-else\n---\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as exited:
+        cli.main()
+    assert exited.value.code == 0
+    report = json.loads(capsys.readouterr().out)["result"]["installation_report"]
+    locations = report["locations"]
+    data_dir = home / ".agent-reach"
+    shared = home / ".agents" / "skills" / "agent-reach"
+    claude = home / ".claude" / "skills" / "agent-reach"
+    assert locations["scope"] == "current_environment"
+    assert locations["cli"] == str(tmp_path / launcher)
+    assert locations["data_dir"] == str(data_dir)
+    assert locations["shared_skill_dir"] == str(shared)
+    assert locations["skill_links"] + locations["skill_copies"] == [str(claude)]
+    assert set(locations["detected_agents"]) == {"claude-code", "codex"}
+    for location in (tmp_path / launcher, data_dir, shared, claude):
+        assert str(location) in report["markdown"]
+    assert f"`` {tmp_path / launcher} ``" in report["markdown"]
+    assert "other install" not in report["markdown"]
+    assert str(foreign) not in report["markdown"]
+    assert Path(report["path"]).read_text(encoding="utf-8") == report["markdown"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows paths do not use POSIX surrogateescape")
+def test_setup_receipt_renders_non_utf8_launcher_filename(env, capsys, monkeypatch, tmp_path):
+    from agent_reach.runtime import cli
+
+    launcher = tmp_path / b"agent-reach-\xff".decode("utf-8", "surrogateescape")
+    monkeypatch.setattr(sys, "argv", [str(launcher), "setup"])
+    assert cli.main(["setup"]) == 0
+    report = json.loads(capsys.readouterr().out)["result"]["installation_report"]
+    assert report["locations"]["cli"] == str(launcher)
+    assert r"agent-reach-\udcff" in report["markdown"]
+    assert Path(report["path"]).read_text(encoding="utf-8") == report["markdown"]
 
 
 def test_setup_receipt_never_overwrites_a_linked_foreign_file(env, tmp_path):
