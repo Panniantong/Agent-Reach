@@ -206,6 +206,7 @@ class WebChannel(Channel):
     description = "网页搜索与阅读（Agent 自带工具不可用时的保底）"
 
     level = "default"
+    independent_backends = True
     actions = (
         Action(
             "search",

@@ -84,6 +84,9 @@ class Channel(ABC):
     #: Run login_argv / tool calls with HOME = the session dir. False when the tool
     #: takes an explicit path instead (login_argv may use the `{session}` placeholder).
     session_home: bool = True
+    #: Each backend is its own service, not the platform itself (web: Jina Reader
+    #: and Exa). A rate limit then pauses only the backend that reported it.
+    independent_backends: bool = False
 
     def setup_problems(self) -> List[str]:
         """What still blocks this channel after its tools are installed (keys, browser...)."""
