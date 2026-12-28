@@ -11,6 +11,7 @@ completing dedicated coverage for the channels that still lacked it.
 import http.client
 import json
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs
 
 import pytest
 
@@ -166,6 +167,28 @@ def test_read_preserves_existing_https_scheme():
         channel.read("https://example.com/deep/path")
     req = mock_open.call_args.args[0]
     assert req.full_url == "https://r.jina.ai/https://example.com/deep/path"
+
+
+@pytest.mark.parametrize("url", [
+    "https://docsify.js.org/#/configuration?id=repo&x=1",
+    "https://example.com/app#!/users/1",
+])
+def test_read_sends_hash_routes_in_the_request_body(url):
+    with patch("urllib.request.urlopen", return_value=_resp()) as mock_open:
+        out = run_action(WebChannel(), "read", {"target": url})
+    req = mock_open.call_args.args[0]
+    # HTTP drops everything after "#" from the request line, so the route must be in the body.
+    assert req.full_url == "https://r.jina.ai/"
+    assert parse_qs(req.data.decode("ascii")) == {"url": [url]}
+    assert out["items"][0]["url"] == url
+
+
+def test_read_keeps_get_for_section_anchors():
+    with patch("urllib.request.urlopen", return_value=_resp()) as mock_open:
+        WebChannel().read("https://example.com/guide#install")
+    req = mock_open.call_args.args[0]
+    assert req.get_method() == "GET"
+    assert req.selector == "/https://example.com/guide"
 
 
 def test_read_sends_expected_headers_and_timeout():

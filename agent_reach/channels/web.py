@@ -10,6 +10,7 @@ import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from agent_reach.runtime.result import (
@@ -233,8 +234,15 @@ class WebChannel(Channel):
         """通过 Jina Reader 读取网页，返回 Markdown 全文。"""
         url = normalize_public_http_url(url)
         jina_url = f"https://r.jina.ai/{url}"
+        data = None
+        if urllib.parse.urlsplit(url).fragment.startswith(("/", "!/")):
+            # The fragment of a request URL is never sent, so a `#/route` page would
+            # come back as the site's home page. Jina takes such URLs in a POST body.
+            jina_url = "https://r.jina.ai/"
+            data = urllib.parse.urlencode({"url": url}).encode("ascii")
         req = urllib.request.Request(
             jina_url,
+            data=data,
             headers={"User-Agent": _UA, "Accept": "text/plain"},
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
