@@ -161,3 +161,15 @@ class TestRedditChannel:
         assert ch.can_handle("https://redd.it/abc123")
         assert not ch.can_handle("https://github.com/user/repo")
         assert not ch.can_handle("https://v2ex.com/t/123")
+
+
+class TestEmptySearch:
+    def test_twitter_and_reddit_search_allow_no_matches(self, monkeypatch):
+        from agent_reach.channels import reddit as reddit_mod
+        from agent_reach.channels import twitter as twitter_mod
+
+        for mod in (twitter_mod, reddit_mod):
+            monkeypatch.setattr(mod, "opencli_call", lambda *a, **k: {})
+            monkeypatch.setattr(mod, "opencli_items", lambda payload: [])
+        assert twitter_mod.TwitterChannel()._opencli_search(query="zzz", limit=5, timeout=1) == []
+        assert reddit_mod.RedditChannel()._opencli_search(query="zzz", limit=5, timeout=1) == []
