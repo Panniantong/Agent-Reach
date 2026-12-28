@@ -21,10 +21,12 @@ Designed to be importable from channels (e.g. YouTubeChannel.transcribe).
 from __future__ import annotations
 
 import ipaddress
+import json
 import math
 import re
 import socket
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import List, Optional
 from urllib.parse import urlparse
@@ -252,34 +254,44 @@ def download_audio(url: str, out_dir: Path) -> Path:
     from agent_reach.channels.youtube import ytdlp_tls_args
 
     template = out_dir / "source.%(ext)s"
-    _run(
-        [
-            sys.executable, "-m", "yt_dlp",
-            *ytdlp_tls_args(),
-            "-x",
-            "--audio-format",
-            "m4a",
-            "--audio-quality",
-            "0",
-            "--no-playlist",
-            "--ffmpeg-location",
-            _bin("ffmpeg"),
-            "--max-filesize",
-            str(MAX_SOURCE_BYTES),
-            "-o",
-            str(template),
-            "--",
-            url,
-        ],
-        timeout=1800,  # long podcasts over slow networks — generous but bounded
-    )
-    files = sorted(out_dir.glob("source.*"))
-    if not files:
+    # Sidecar files also match source.*. Ask for the final postprocessed path.
+    with tempfile.TemporaryDirectory(prefix="agent-reach-download-") as report_dir:
+        report = Path(report_dir) / "output.json"
+        _run(
+            [
+                sys.executable, "-m", "yt_dlp",
+                *ytdlp_tls_args(),
+                "-x",
+                "--audio-format",
+                "m4a",
+                "--audio-quality",
+                "0",
+                "--no-playlist",
+                "--ffmpeg-location",
+                _bin("ffmpeg"),
+                "--max-filesize",
+                str(MAX_SOURCE_BYTES),
+                "-o",
+                str(template),
+                "--print-to-file",
+                "after_move:%(filepath)j",
+                str(report),
+                "--",
+                url,
+            ],
+            timeout=1800,  # long podcasts over slow networks — generous but bounded
+        )
+        audio = None
+        if report.is_file():
+            try:
+                audio = Path(json.loads(report.read_text(encoding="utf-8")))
+            except (ValueError, TypeError) as exc:
+                raise TranscribeError("yt-dlp reported an invalid output path") from exc
+    if audio is None or not audio.is_file():
         limit_mib = MAX_SOURCE_BYTES // (1024 * 1024)
         raise TranscribeError(
             f"yt-dlp produced no output file (source may exceed {limit_mib} MiB limit)"
         )
-    audio = files[0]
     _require_size_at_most(audio, MAX_SOURCE_BYTES, "downloaded source")
     return audio
 
