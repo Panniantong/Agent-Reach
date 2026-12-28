@@ -10,10 +10,13 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from agent_reach.backends.browser_page import evaluate_page
 from agent_reach.runtime.result import (
     BAD_INPUT,
     NEED_LOGIN,
     NOT_FOUND,
+    PLATFORM_BLOCKED,
+    RATE_LIMITED,
     UPSTREAM_BROKEN,
     ReachError,
     make_item,
@@ -205,33 +208,67 @@ def _error_code(exc: urllib.error.HTTPError) -> str:
         return ""
 
 
-_HOT_POSTS_URL = (
-    "https://xueqiu.com/v4/statuses/public_timeline_by_category.json"
-    "?since_id=-1&max_id=-1&count={limit}&category=-1"
-)
+_HOT_POSTS_PAGE = "https://www.xueqiu.com/"
+_HOT_POSTS_REQUEST = """(async () => {
+    if (document.readyState !== 'complete') return null;
+    try {
+        const response = await fetch('/statuses/hot/listV3.json?source=hot&page=1', {
+            credentials: 'same-origin', signal: AbortSignal.timeout(4000)
+        });
+        const text = await response.text();
+        const status = response.status;
+        if (!response.ok) return {status};
+        try { return {status, data: JSON.parse(text)}; }
+        catch {
+            return {status, challenge: /captcha|challenge|aliyun_waf|安全验证|验证码/i.test(text)};
+        }
+    } catch { return {status: 0}; }
+})()"""
 
 
-def _parse_hot_posts(data: Any, limit: int) -> list:
-    """Each list item carries a JSON-encoded `data` field with the real post."""
+def _current_hot_posts(timeout: float) -> list:
+    result = evaluate_page(_HOT_POSTS_PAGE, _HOT_POSTS_REQUEST, timeout=timeout)
+    status = result.get("status")
+    if status == 401:
+        raise ReachError(NEED_LOGIN, "Xueqiu rejected the session", hint=_XQ_LOGIN_HINT)
+    if status == 403 or result.get("challenge"):
+        raise ReachError(PLATFORM_BLOCKED, "Xueqiu blocked the homepage hot feed")
+    if status == 429:
+        raise ReachError(RATE_LIMITED, "Xueqiu hot feed returned HTTP 429")
+    data = result.get("data")
+    posts = data.get("list") if isinstance(data, dict) else None
+    if not isinstance(posts, list):
+        raise ReachError(UPSTREAM_BROKEN, "Xueqiu returned an unreadable homepage hot feed")
+    return posts
+
+
+def _parse_hot_posts(posts: list, limit: int) -> list:
+    """Normalize the posts returned by the current homepage feed."""
     results = []
-    for item in (data.get("list") or [])[:limit]:
-        try:
-            post = json.loads(item["data"]) if isinstance(item.get("data"), str) else {}
-        except (json.JSONDecodeError, KeyError):
-            post = {}
-        user = post.get("user") or {}
-        text = _strip_html(post.get("text") or post.get("description") or "")
-        target = post.get("target", "")
+    for post in posts:
+        if not isinstance(post, dict) or not isinstance(post.get("user"), dict):
+            continue
+        user = post["user"]
+        user_id, post_id = str(user.get("id", "")), str(post.get("id", ""))
+        if re.fullmatch(r"[0-9]+/[0-9]+", f"{user_id}/{post_id}") is None:
+            continue
+        body = post.get("description") or post.get("text") or ""
+        text = _strip_html(body) if isinstance(body, str) else ""
+        title = post.get("title") if isinstance(post.get("title"), str) else ""
+        if not (title or text):
+            continue
         results.append(
             {
-                "id": post.get("id", 0),
-                "title": post.get("title") or "",
+                "id": post["id"],
+                "title": title,
                 "text": text[:200],
                 "author": user.get("screen_name", ""),
-                "likes": post.get("like_count", 0),
-                "url": f"https://xueqiu.com{target}" if target else "",
+                "likes": post.get("like_count", post.get("fav_count", 0)),
+                "url": f"{_HOT_POSTS_PAGE}{user_id}/{post_id}",
             }
         )
+        if len(results) == limit:
+            break
     return results
 
 
@@ -275,6 +312,7 @@ class XueqiuChannel(Channel):
             (Param("limit", "max items", required=False, type=int, default=10),),
             (("xueqiu-api", "_xq_hot_posts"),),
             live_test={"limit": 3},
+            uses_browser=True,
         ),
         Action(
             "hot_stocks",
@@ -359,9 +397,13 @@ class XueqiuChannel(Channel):
         ]
 
     def _xq_hot_posts(self, *, limit: int, timeout: float) -> list:
-        _prepare_community_session()
         limit = max(0, min(limit, 50))
-        posts = _parse_hot_posts(_xq_json(_HOT_POSTS_URL.format(limit=limit)), limit) if limit else []
+        if not limit:
+            return []
+        from agent_reach.runtime import session_reuse
+
+        session_reuse.prepare(self.name)
+        posts = _parse_hot_posts(_current_hot_posts(timeout), limit)
         return [
             make_item(title=p["title"] or p["text"][:60], url=p["url"] or None, author=p["author"], text=p["text"], raw=p)
             for p in posts

@@ -47,6 +47,8 @@ class Action:
     #: Public URL scopes tried through the existing Web channel before site tools.
     #: Search results/page text are labelled separately from authenticated site data.
     public_web: Tuple[str, ...] = ()
+    #: A browser action whose backend name does not already imply browser usage.
+    uses_browser: bool = False
 
 
 class Channel(ABC):
