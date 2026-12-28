@@ -288,3 +288,212 @@ def test_restore_failure_preserves_the_original_snapshot(home, monkeypatch):
     with pytest.raises(ReachError,match='retained'):
         browser.restore_session()
     assert path.read_text()==original
+
+
+def test_answers_probes_cdp_version_endpoint(monkeypatch):
+    import urllib.request
+
+    class FakeResp:
+        def __init__(self, status: int, body: bytes):
+            self.status = status
+            self._body = body
+
+        def read(self) -> bytes:
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    outcomes: list[object] = [
+        FakeResp(200, json.dumps({"Browser": "Chrome/131.0"}).encode()),
+        FakeResp(200, b"{}"),
+        FakeResp(200, b"[]"),
+        FakeResp(503, b"{}"),
+        TimeoutError("timed out"),
+    ]
+
+    class FakeOpener:
+        def open(self, url, timeout=2.0):
+            assert url == f"{browser.CDP_URL}/json/version"
+            nxt = outcomes.pop(0)
+            if isinstance(nxt, BaseException):
+                raise nxt
+            return nxt
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a, **k: FakeOpener())
+
+    assert browser._answers(timeout=0.5) is True
+    assert browser._answers(timeout=0.5) is False
+    assert browser._answers(timeout=0.5) is False
+    assert browser._answers(timeout=0.5) is False
+    assert browser._answers(timeout=0.5) is False
+
+
+def test_profile_pids_excludes_non_browser_processes(home, monkeypatch):
+    import signal
+    import subprocess
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(browser, "chrome_binary", lambda: "/opt/custom/MyBrowser")
+    flag = f"--user-data-dir={browser.profile_dir()}"
+    ps_output = "\n".join(
+        [
+            f"{os.getpid()} python3 -m pytest {flag}",
+            f"101 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome {flag} --headless=new",
+            f"102 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Helper (Renderer) --type=renderer {flag}",
+            f"103 /Users/test/.agent-reach/cloak-binaries/chromium {flag}",
+            f"104 /opt/custom/MyBrowser {flag}",
+            f"105 grep {flag}",
+            f"106 /bin/sh -c ps ax | grep {flag}",
+            f"107 /usr/bin/python3 -c 'print(1)' {flag}",
+            "108 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=/tmp/other",
+        ]
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *a, **k: SimpleNamespace(stdout=ps_output, returncode=0),
+    )
+
+    assert browser._profile_pids() == [101, 102, 103, 104]
+    assert signal.SIGTERM is not None
+
+
+def test_stop_fast_kills_hung_browser_without_waiting_on_cdp(home, monkeypatch):
+    state = {"running": True, "killed": []}
+    cdp_calls = []
+
+    monkeypatch.setattr(browser, "is_running", lambda: state["running"])
+    monkeypatch.setattr(browser, "_require_owned", lambda: None)
+    monkeypatch.setattr(browser, "_answers", lambda timeout=2.0: False)
+    monkeypatch.setattr(browser, "_profile_pids", lambda: [4242, 4343])
+    monkeypatch.setattr(
+        browser,
+        "_kill_pids",
+        lambda pids, grace=2.0: (state["killed"].extend(pids), state.__setitem__("running", False)),
+    )
+    monkeypatch.setattr(cdp, "call", lambda *a, **k: cdp_calls.append(a))
+    monkeypatch.setattr(browser, "save_session", lambda: cdp_calls.append(("save_session",)))
+
+    assert browser.stop(timeout=10.0) is True
+    assert state["killed"] == [4242, 4343]
+    assert cdp_calls == []
+
+
+def test_kill_pids_escalates_from_sigterm_to_sigkill(monkeypatch):
+    import signal
+    import sys
+
+    sent = []
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)
+    monkeypatch.setattr(browser, "wait_for", lambda check, seconds, interval=0.1: False)
+    monkeypatch.setattr(browser, "_alive_pids", lambda pids: list(pids))
+    monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
+
+    browser._kill_pids([5001, 5002, 5001], grace=0.2)
+
+    assert sent == [
+        (5001, signal.SIGTERM),
+        (5002, signal.SIGTERM),
+        (5001, 9),
+        (5002, 9),
+    ]
+
+
+def test_close_for_restart_kills_wedged_watcher_and_reports_hung_cdp(home, monkeypatch):
+    from agent_reach.runtime.result import UPSTREAM_BROKEN, ReachError
+
+    # Case 1: watcher stays locked after stop(), then clears once killed
+    killed_watchers = []
+    watcher_state = {"locked": True}
+    monkeypatch.setattr(browser, "stop", lambda timeout=10.0: True)
+    monkeypatch.setattr(browser, "watcher_running", lambda: watcher_state["locked"])
+    monkeypatch.setattr(browser, "_watcher_pids", lambda: [7007])
+    monkeypatch.setattr(
+        browser,
+        "_kill_pids",
+        lambda pids, grace=2.0: (
+            killed_watchers.extend(pids),
+            watcher_state.__setitem__("locked", False),
+        ),
+    )
+    monkeypatch.setattr(browser, "wait_for", lambda check, seconds, interval=0.1: check())
+
+    browser._close_for_restart()
+    assert killed_watchers == [7007]
+
+    # Case 2: hung port refuses to close even after escalation -> clear UPSTREAM_BROKEN diagnostic
+    monkeypatch.setattr(browser, "stop", lambda timeout=10.0: False)
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(browser, "_answers", lambda timeout=2.0: False)
+    monkeypatch.setattr(browser, "watcher_running", lambda: True)
+    monkeypatch.setattr(browser, "_kill_pids", lambda pids, grace=2.0: None)
+
+    with pytest.raises(ReachError) as err:
+        browser._close_for_restart()
+    assert err.value.code == UPSTREAM_BROKEN
+    assert "accepts connections without answering CDP" in err.value.message
+    assert str(browser.watcher_log_path()) in err.value.message
+
+
+def test_ensure_running_recovers_hung_cdp_port(home, monkeypatch):
+    state = {"running": True, "answers": False, "restarted": False, "launched": False}
+
+    monkeypatch.setattr(browser, "is_running", lambda: state["running"])
+    monkeypatch.setattr(browser, "_answers", lambda timeout=2.0: state["answers"])
+    monkeypatch.setattr(browser, "_require_owned", lambda: None)
+    monkeypatch.setattr(browser, "bound_context", lambda: "ctx-1")
+    monkeypatch.setattr(
+        browser,
+        "connected_contexts",
+        lambda: ["ctx-1"] if state["launched"] else [],
+    )
+    monkeypatch.setattr(browser, "can_load_extension", lambda: True)
+    monkeypatch.setattr(browser, "watcher_running", lambda: state["running"])
+
+    def fake_close():
+        state["restarted"] = True
+        state["running"] = False
+
+    def fake_launch(url, *, headless=True):
+        state["launched"] = True
+        state["running"] = True
+        state["answers"] = True
+
+    monkeypatch.setattr(browser, "_close_for_restart", fake_close)
+    monkeypatch.setattr(browser, "_launch", fake_launch)
+
+    browser.ensure_running()
+    assert state["restarted"] is True
+    assert state["launched"] is True
+
+
+def test_browser_watcher_exits_after_two_stalled_rounds(home, monkeypatch):
+    from agent_reach.runtime import bridge, browser_watcher
+
+    killed = []
+    answers_seq = [False, False]
+    monkeypatch.setattr(bridge, "start", lambda: None)
+    monkeypatch.setattr(bridge, "close", lambda proc: None)
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(
+        browser,
+        "_answers",
+        lambda timeout=2.0: answers_seq.pop(0) if answers_seq else False,
+    )
+    monkeypatch.setattr(browser, "observe_activity", lambda: None)
+    monkeypatch.setattr(browser, "save_session", lambda: None)
+    monkeypatch.setattr(browser, "_profile_pids", lambda: [6001])
+    monkeypatch.setattr(browser, "_kill_pids", lambda pids, grace=2.0: killed.extend(pids))
+
+    reason = browser_watcher.watch(idle=60.0, poll=0.01)
+
+    assert reason == "browser stopped answering the devtools port; closing it"
+    assert killed == [6001]
+    assert browser.watcher_running() is False

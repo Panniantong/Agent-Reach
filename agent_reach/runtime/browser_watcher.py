@@ -103,6 +103,7 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
     idle = browser.IDLE_LIMIT if idle is None else idle
     fd = browser._open_lock(browser.watcher_lock_path())
     proc = conn = ctx = bridge_proc = None
+    stalled = False
     try:
         # A probe (watcher_running) holds the lock for an instant; a live watcher holds it for good.
         # A watcher of a browser that just closed may still be on its way out: give it a moment.
@@ -127,6 +128,7 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
                     browser.open_url(launch)
         browser.update_state(bridge_pid=bridge_proc.pid if bridge_proc else None, bridge_note=None)
         began = time.time()
+        stalled_rounds = 0
 
         def gone() -> bool:
             if conn is not None:
@@ -138,8 +140,19 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
                 return "browser closed"
             if bridge_proc is not None and bridge_proc.poll() is not None:
                 return "owned Bridge exited; browser closed with it"
+            round_started = time.monotonic()
             browser.observe_activity()
             browser.save_session()
+            elapsed = time.monotonic() - round_started
+            if elapsed > 4.0 or (browser.is_running() and not browser._answers()):
+                stalled_rounds += 1
+                if stalled_rounds >= 2:
+                    msg = "browser stopped answering the devtools port; closing it"
+                    print(msg, file=sys.stderr, flush=True)
+                    stalled = True
+                    return msg
+            else:
+                stalled_rounds = 0
             used = max(began, browser.last_used() or 0.0)
             left = used + idle - time.time()
             if left <= 0:
@@ -173,6 +186,9 @@ def watch(idle: Optional[float] = None, poll: float = 2.0, *, launch: Optional[s
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(5)
+        if stalled:
+            with contextlib.suppress(Exception):
+                browser._kill_pids(browser._profile_pids(), grace=1.0)
         bridge.close(bridge_proc)
         browser.update_state(bridge_note=None, bridge_pid=None)
         os.close(fd)
