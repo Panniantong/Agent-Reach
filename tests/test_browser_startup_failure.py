@@ -4,6 +4,8 @@ import sys
 
 import pytest
 
+from agent_reach.runtime.result import NEED_SETUP, UPSTREAM_BROKEN, ReachError
+
 SANDBOX_FATAL = (
     "[12:12:1121/101500.000000:FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:130] "
     "No usable sandbox! If you want to live dangerously and need an immediate workaround, "
@@ -54,3 +56,40 @@ def test_startup_error_without_a_log_has_no_detail(home, content):
     if content is not None:
         home.watcher_log_path().write_text(content, "utf-8")
     assert home._startup_failure_detail() == ""
+
+
+@pytest.fixture
+def linux_browser(home, monkeypatch):
+    monkeypatch.setattr(home.platform, "system", lambda: "Linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    return home
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_linux_login_without_display_preserves_headless_browser(linux_browser, monkeypatch, running):
+    home = linux_browser
+    monkeypatch.setattr(home, "is_running", lambda: running)
+    monkeypatch.setattr(home, "_require_owned", lambda: None)
+    monkeypatch.setattr(home, "_load_state", lambda: {"headless": True})
+    monkeypatch.setattr(home, "_close_for_restart", lambda: pytest.fail("closed the headless browser"))
+    monkeypatch.setattr(home, "_launch", lambda *a, **kw: pytest.fail("launched without a display"))
+
+    with pytest.raises(ReachError, match="display") as error:
+        home.start("https://example.test")
+    assert error.value.code == NEED_SETUP
+    assert "desktop" in error.value.hint
+
+
+@pytest.mark.parametrize("display", ["DISPLAY", "WAYLAND_DISPLAY"])
+def test_linux_login_with_display_keeps_browser_error(linux_browser, monkeypatch, display):
+    home = linux_browser
+    monkeypatch.setenv(display, ":0" if display == "DISPLAY" else "wayland-0")
+    monkeypatch.setattr(home, "is_running", lambda: False)
+
+    def fail_launch(url, *, headless):
+        raise ReachError(UPSTREAM_BROKEN, "No usable sandbox!")
+
+    monkeypatch.setattr(home, "_launch", fail_launch)
+    with pytest.raises(ReachError, match="No usable sandbox!"):
+        home.start("https://example.test")
