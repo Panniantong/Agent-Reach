@@ -106,7 +106,8 @@ def backend_pause(channel: Channel, action: str, backend: str) -> Optional[dict]
     saved = state.load().get("backend_health", {}).get(channel.name, {}).get(action, {}).get(backend, {})
     if saved.get("fingerprint") != _fingerprint(channel):
         return None
-    ttl = BACKEND_PAUSE_SECONDS.get(saved.get("code"), 0)
+    code = saved.get("code")
+    ttl = RATE_LIMIT_SECONDS if code == RATE_LIMITED else BACKEND_PAUSE_SECONDS.get(code, 0)
     remaining = ttl - state.age_seconds(saved.get("at"))
     if remaining <= 0:
         return None
@@ -118,13 +119,21 @@ def _remember(channel: Channel, action: str, backend: str, error: Optional[Reach
     signature, stamp = _fingerprint(channel), state.now()
 
     def change(saved):
-        health = saved.setdefault("backend_health", {}).setdefault(channel.name, {}).setdefault(action, {})
+        channel_health = saved.setdefault("backend_health", {}).setdefault(channel.name, {})
+        health = channel_health.setdefault(action, {})
+        backend_limit = error is not None and error.code == RATE_LIMITED and channel.independent_backends
         if error is None:
             health.pop(backend, None)
         elif error.code in BACKEND_PAUSE_SECONDS:
             # Store diagnostics only; no query, result, Cookie, or upstream raw text.
             health[backend] = {"code": error.code, "at": stamp, "fingerprint": signature}
-        if error is not None and error.code == RATE_LIMITED:
+        elif backend_limit:
+            # The provider's limit covers every action that calls it, not just this one.
+            for other in channel.actions:
+                if any(label == backend for label, _ in other.backends):
+                    channel_health.setdefault(other.name, {})[backend] = {
+                        "code": error.code, "at": stamp, "fingerprint": signature}
+        if error is not None and error.code == RATE_LIMITED and not backend_limit:
             saved.setdefault("cooldowns", {})[channel.name] = {
                 "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp}
     state.mutate(change)
@@ -252,11 +261,15 @@ def run_action(
                 raise ReachError(RATE_LIMITED, limited["message"])
             paced = False
             for label, method_name in backends:
-                paused = backend_pause(channel, action_name, label) if not only_backend else None
+                paused = backend_pause(channel, action_name, label)
+                if paused and only_backend and paused["code"] != RATE_LIMITED:
+                    paused = None  # an explicit backend skips technical pauses, never a rate limit
                 if paused:
                     attempts.append({"backend": label, "result": paused["code"], "skipped": True,
                                      "retry_after_seconds": paused["retry_after_seconds"], "message": paused["message"]})
-                    cached_errors.append(ReachError(paused["code"], paused["message"]))
+                    hint = (f"Wait {paused['retry_after_seconds']} seconds before retrying."
+                            if paused["code"] == RATE_LIMITED else None)
+                    cached_errors.append(ReachError(paused["code"], paused["message"], hint=hint))
                     continue
                 if clock.remaining() <= 0:
                     attempts.append({"backend": label, "result": TIMEOUT})
@@ -269,6 +282,8 @@ def run_action(
                     items = _call_with_deadline(getattr(channel, method_name), clean, clock)
                 except BaseException as exc:  # noqa: BLE001
                     err = classify(exc)
+                    if err.code == RATE_LIMITED and channel.independent_backends and not err.hint:
+                        err.hint = f"Rate limited by {label}; only {label} is paused, not the whole {channel.name} channel."
                     attempts.append({"backend": label, "result": err.code, "message": err.message})
                     errors.append(err)
                     _remember(channel, action_name, label, err)
@@ -310,8 +325,9 @@ def run_action(
     except ReachError as exc:
         errors.append(exc)
 
-    errors = errors or cached_errors
+    # A paused backend's old rate limit must not hide that another backend is back soon.
     final = next((e for e in errors if e.code in FINAL_CODES), None)
+    errors = errors or cached_errors
     err = final or (_pick_error(errors) if errors else ReachError(BAD_INPUT, f"no backend named '{only_backend}'"))
     return envelope(
         channel=channel.name,

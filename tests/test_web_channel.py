@@ -10,6 +10,7 @@ completing dedicated coverage for the channels that still lacked it.
 
 import http.client
 import json
+import urllib.error
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -343,6 +344,51 @@ def test_jina_rate_limit_does_not_pause_web_search():
         run_action(WebChannel(), "read", {"target": "https://example.com/"}, only_backend="jina")
         out = run_action(WebChannel(), "search", {"query": "python"})
     assert out["ok"], out
+
+
+# The other direction: Exa's hosted limit pauses Exa, not Jina-backed `read`.
+
+def _exa_limited(url, **kwargs):
+    payload = {"error": {"message": "You've hit Exa's free MCP rate limit."}}
+    return json.dumps(payload).encode()
+
+
+def test_exa_search_limit_does_not_pause_jina_read():
+    with patch("agent_reach.channels.web.http_request", side_effect=_exa_limited):
+        assert run_action(WebChannel(), "search", {"query": "python"})["error"]["code"] == RATE_LIMITED
+    with patch("urllib.request.urlopen", return_value=_resp(b"Title: Example\n\nMarkdown Content:\nbody")):
+        out = run_action(WebChannel(), "read", {"target": "https://example.com/"})
+    assert out["ok"] and out["backend"] == "jina", out
+
+
+@pytest.mark.parametrize("backend", [None, "exa"])
+def test_exa_search_limit_still_pauses_exa_search(backend):
+    with patch("agent_reach.channels.web.http_request", side_effect=_exa_limited) as exa:
+        run_action(WebChannel(), "search", {"query": "python"})
+        out = run_action(WebChannel(), "search", {"query": "rust"}, only_backend=backend)
+    assert out["error"]["code"] == RATE_LIMITED
+    assert out["error"]["hint"].startswith("Wait ")
+    assert exa.call_count == 1
+
+
+def test_exa_limit_pauses_exa_for_every_web_action():
+    with patch("agent_reach.channels.web.http_request", side_effect=_exa_limited):
+        run_action(WebChannel(), "search", {"query": "python"})
+    with patch("urllib.request.urlopen", side_effect=urllib.error.HTTPError("u", 500, "down", {}, None)), \
+            patch("agent_reach.channels.web.http_request") as exa:
+        out = run_action(WebChannel(), "read", {"target": "https://example.com/"})
+    exa.assert_not_called()
+    assert out["error"]["code"] == UPSTREAM_BROKEN  # Jina's own failure, not Exa's hour-long limit
+    out = run_action(WebChannel(), "read", {"target": "https://example.com/"})  # both backends paused
+    assert out["error"]["code"] == UPSTREAM_BROKEN, out
+
+
+def test_exa_http_429_hint_does_not_claim_the_whole_channel_is_paused():
+    error = urllib.error.HTTPError("https://mcp.exa.ai/mcp", 429, "Too Many Requests", {}, None)
+    with patch("agent_reach.channels.web.http_request", side_effect=error):
+        out = run_action(WebChannel(), "search", {"query": "python"})
+    assert out["error"]["code"] == RATE_LIMITED
+    assert "only exa is paused" in out["error"]["hint"]
 
 
 # --- read: target status reported by Jina ---
