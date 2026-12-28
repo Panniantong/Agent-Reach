@@ -32,7 +32,7 @@ Every failed command returns `ok: false` and an `error` with `code`, `message` a
 | `search_ready` | search returned nonempty results in the last 24 hours | read and other actions need their own checks |
 | `ready` | passed the recorded live checks in the last 24 hours | inspect verified actions for the requested capability |
 | `cooldown` | a rate limit is still active | wait for `retry_after_seconds` |
-| `broken` | the last live check failed for another reason | `agent-reach update`, then `agent-reach check <channel> --text`; see `UPSTREAM_BROKEN` |
+| `broken` | the last live check failed for another reason | see `UPSTREAM_BROKEN`; if the message points to an outdated tool, run `agent-reach update` once, after the user agrees, then `agent-reach check <channel> --text` |
 
 Run `agent-reach check` first if you want fresh live results. In the `doctor` output, `regressed: true` on a channel means an action passed in the previous check and fails in the latest one.
 
@@ -91,6 +91,6 @@ The setting is kept across updates. If the Agent Reach browser is open, it close
 
 ## Still stuck
 
-- `agent-reach update` and try again.
-- Remove and re-add a channel: `agent-reach remove <channel>` then `agent-reach add <channel>` (remove also clears its login, its site cookies in the Agent Reach browser, and its private tools nobody else uses).
+- Run `agent-reach update` once, after the user agrees, and try again.
+- Remove and re-add a channel, only after the user agrees, and not for a connection or platform-verification error: `agent-reach remove <channel>` then `agent-reach add <channel>`. Remove also clears its login, its site cookies in the Agent Reach browser, and its private tools nobody else uses. After re-adding, the next use can copy that site's login from the user's connected Chrome; to use a different account, the user runs `agent-reach login <channel>` first.
 - Open an issue at https://github.com/Panniantong/Agent-Reach/issues with the output of `agent-reach doctor --text` (it starts with the version) and `agent-reach check <channel> --text`. Remove any personal data first.
