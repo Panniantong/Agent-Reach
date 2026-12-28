@@ -686,6 +686,22 @@ def test_skill_one_real_copy_linked_only_for_present_ais(env):
     assert len(state.load()["skill"]["links"]) == 2
 
 
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_skill_references_follow_the_skill_language(env, monkeypatch, lang):
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AGENT_REACH_LANG", lang)
+    manage.place_skill()
+    real = home_dir() / ".agents" / "skills" / "agent-reach"
+    packaged = Path(manage.__file__).resolve().parent.parent / "skill" / "references"
+    source = packaged / "en" if lang == "en" else packaged
+    names = sorted(p.name for p in packaged.glob("*.md"))
+    assert names == sorted(p.name for p in (packaged / "en").glob("*.md")), "every reference has an English copy"
+    for name in names:
+        assert (real / "references" / name).read_text(encoding="utf-8") == (source / name).read_text(encoding="utf-8")
+    assert not (real / "references" / "en").exists()
+
+
 def test_skill_replaces_our_old_copy_but_not_a_foreign_one(env):
     home = home_dir()
     ours = home / ".claude" / "skills" / "agent-reach"
