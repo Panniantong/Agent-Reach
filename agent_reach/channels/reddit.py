@@ -17,9 +17,9 @@ _REDDIT_LOGIN_HINT = (
 )
 
 
-def _reddit(args, timeout: float) -> list:
+def _reddit(args, timeout: float, *, allow_empty: bool = False) -> list:
     items = opencli_items(opencli_call("reddit", list(args), timeout=timeout, login_hint=_REDDIT_LOGIN_HINT))
-    if not items:
+    if not items and not allow_empty:
         raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
     return items
 
@@ -77,7 +77,7 @@ class RedditChannel(Channel):
     # ── unified entry backends ──
 
     def _opencli_search(self, *, query: str, limit: int, timeout: float) -> list:
-        return _reddit(["search", query, "--limit", str(limit)], timeout)[:limit]
+        return _reddit(["search", query, "--limit", str(limit)], timeout, allow_empty=True)[:limit]
 
 
     def _opencli_read(self, *, target: str, timeout: float) -> list:
