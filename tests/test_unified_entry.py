@@ -182,12 +182,18 @@ def _run(capsys, argv):
     return code, json.loads(lines[0])
 
 
-def test_action_prints_one_envelope_and_exits_zero(capsys, fake_cli):
-    code, out = _run(capsys, ["fake", "search", "two", "words", "--limit", "2"])
+@pytest.mark.parametrize(("args", "query"), [
+    (["two", "words", "--limit", "2"], "two words"),
+    (["two", "--limit", "2", "words"], "two words"),
+    (["two", "--limit", "2", "words", "--", "--limit", "9"], "two words --limit 9"),
+    (["--limit", "2", "--", "--limit", "9", "two", "words"], "--limit 9 two words"),
+])
+def test_action_prints_one_envelope_and_exits_zero(capsys, fake_cli, args, query):
+    code, out = _run(capsys, ["fake", "search", *args])
     assert code == 0
     assert set(out) == ENVELOPE_KEYS
     assert out["schema_version"] == 1
-    assert fake_cli.calls[0][1]["query"] == "two words"
+    assert fake_cli.calls[0][1]["query"] == query
     assert fake_cli.calls[0][1]["limit"] == 2
 
 
