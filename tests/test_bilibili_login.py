@@ -7,8 +7,37 @@ import sys
 import pytest
 
 from agent_reach.channels import bilibili
-from agent_reach.runtime import cli, sessions, state, tools
+from agent_reach.runtime import cli, manage, sessions, state, tools
 from agent_reach.runtime.result import ReachError
+
+
+def test_check_skips_deleted_subtitle_sample(monkeypatch, capsys):
+    channel = bilibili.BilibiliChannel()
+    monkeypatch.setattr(manage, "_channels", lambda: [channel])
+    monkeypatch.setattr(tools, "present", lambda name: True)
+    monkeypatch.setattr(bilibili, "_reuse_subtitle_login", lambda timeout: None)
+    video = {"bvid": "BV1xx411c7mD", "title": "av2"}
+
+    def fake_cli(args, timeout):
+        if "--subtitle" in args:
+            raise ReachError("NOT_FOUND", "video deleted (-404)")
+        return [video] if args[0] == "search" else {"video": video, "items": [video]}
+
+    monkeypatch.setattr(bilibili, "_bili_json", fake_cli)
+    monkeypatch.setattr(bilibili, "_bili_api", lambda path, timeout: {**video, "list": [video]})
+    state.mutate(lambda data: data["checks"].update(bilibili={
+        "actions": {"subtitle": False}, "codes": {"subtitle": "NOT_FOUND"},
+        "evidence": {"subtitle": {"fingerprint": manage.fingerprint("bilibili"), "at": state.now()}},
+    }))
+    result = manage.run_checks(["bilibili"])
+    assert manage.channel_status(channel, state.load())["status"] == "ready"
+    assert result["ok"]
+    check = state.load()["checks"]["bilibili"]
+    for field in ("actions", "codes", "evidence"):
+        assert "subtitle" not in check[field]
+    assert next(r for r in result["results"] if r["action"] == "subtitle")["skipped"]
+    assert cli.main(["check", "bilibili", "--text"]) == 0
+    assert "SKIP  bilibili subtitle" in capsys.readouterr().out
 
 
 @pytest.fixture

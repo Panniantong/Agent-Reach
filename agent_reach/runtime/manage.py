@@ -176,11 +176,15 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
                     "item_count": len(out["items"]), "attempts": out["meta"]["attempts"],
                     "access": out["meta"].get("access"),
                 })
+                if action.skip_missing_sample and err and err["code"] == "NOT_FOUND":
+                    results[-1]["skipped"] = True
                 if err and err["code"] in {"PLATFORM_BLOCKED", "RATE_LIMITED", "NEED_LOGIN"}:
                     break
     by_action: Dict[tuple, bool] = {}
     codes: Dict[tuple, str] = {}
     for r in results:
+        if r.get("skipped"):
+            continue
         key = (r["channel"], r["action"])
         by_action[key] = by_action.get(key, False) or r["passed"]
         if not r["passed"] and key not in codes:
@@ -194,18 +198,24 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
                 old = data["checks"].get(ch.name, {})
                 previous = old.get("actions", {})
                 evidence = dict(old.get("evidence", {}))
+                skipped = {r["action"] for r in results if r["channel"] == ch.name and r.get("skipped")}
+                for name in skipped - actions.keys():
+                    previous.pop(name, None)
+                    evidence.pop(name, None)
                 for action in actions:
-                    matches = [r for r in results if r["channel"] == ch.name and r["action"] == action]
+                    matches = [r for r in results if r["channel"] == ch.name and r["action"] == action
+                               and not r.get("skipped")]
                     best = next((r for r in matches if r["verified"]), next((r for r in matches if r["passed"]), matches[-1]))
                     evidence[action] = {"backend": best["backend"], "at": state.now(),
                                         "item_count": best["item_count"], "verified": best["verified"],
                                         "fingerprint": signatures[ch.name], "access": best.get("access")}
                 data["checks"][ch.name] = {"at": state.now(), "actions": {**previous, **actions},
-                                           "codes": {**{a: code for a, code in old.get("codes", {}).items() if a not in actions}, **failed},
+                                           "codes": {**{a: code for a, code in old.get("codes", {}).items()
+                                                        if a not in actions and a not in skipped}, **failed},
                                            "previous": previous, "scope": "search" if search_only else "all",
                                            "evidence": evidence}
     state.mutate(save_checks)
-    return {"ok": bool(results) and all(by_action.values()), "scope": "search" if search_only else "all", "results": results}
+    return {"ok": bool(by_action) and all(by_action.values()), "scope": "search" if search_only else "all", "results": results}
 
 
 def regressed(check: Optional[dict]) -> bool:

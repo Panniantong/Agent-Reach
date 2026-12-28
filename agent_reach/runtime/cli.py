@@ -272,9 +272,11 @@ def _cmd_check(args: Sequence[str]) -> int:
     if ns.text:
         by_action: Dict[tuple, bool] = {}
         for r in out["results"]:
-            mark = "PASS" if r["passed"] else "FAIL"
+            mark = "SKIP" if r.get("skipped") else "PASS" if r["passed"] else "FAIL"
             why = "" if r["passed"] else f"  {r['error']['code']}: {r['error']['message']}"
             sys.stdout.write(f"{mark}  {r['channel']} {r['action']} [{r['backend']}] {r['elapsed_ms']}ms{why}\n")
+            if r.get("skipped"):
+                continue
             key = (r["channel"], r["action"])
             by_action[key] = by_action.get(key, False) or r["passed"]
         sys.stdout.write(f"\n{sum(by_action.values())}/{len(by_action)} actions working\n")
