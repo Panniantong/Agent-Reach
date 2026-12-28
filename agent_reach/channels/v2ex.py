@@ -20,6 +20,7 @@ _UA = "agent-reach/1.0"
 _TIMEOUT = 10
 _MAX_RESPONSE_BYTES = 1024 * 1024
 _API_BASE = "https://www.v2ex.com"
+_NODE_DEFAULT_LIMIT = 10
 
 
 def _v2ex_url(path: str, **params: Any) -> str:
@@ -152,7 +153,7 @@ def _parse_topic_id(target: str) -> int:
     match = _TOPIC_URL_RE.match(t)
     if match:
         return int(match.group(1))
-    raise ReachError(BAD_INPUT, "target must be a V2EX topic link (https://www.v2ex.com/t/<id>) or id")
+    raise ReachError(BAD_INPUT, "target must be a topic id or a V2EX topic, node, or member link")
 
 
 def _topic_item(topic: dict, text: Any = None, raw: Any = None) -> dict:
@@ -185,15 +186,15 @@ class V2EXChannel(Channel):
             "Latest topics in a node",
             (
                 Param("node_name", "node name, e.g. python, programmer, jobs"),
-                Param("limit", "max items", required=False, type=int, default=10),
+                Param("limit", "max items", required=False, type=int, default=_NODE_DEFAULT_LIMIT),
             ),
             (("v2ex-api", "_api_node"),),
             live_test={"node_name": "python", "limit": 3},
         ),
         Action(
             "read",
-            "Read a topic and its replies",
-            (Param("target", "topic link or id"),),
+            "Read a topic with replies, the latest topics in a node, or a member profile",
+            (Param("target", "topic id or V2EX topic, node, or member link"),),
             (("v2ex-api", "_api_read"),),
             live_test={"target": "https://www.v2ex.com/t/1000"},
         ),
@@ -226,6 +227,14 @@ class V2EXChannel(Channel):
         return [_topic_item(t) for t in data[:limit]]
 
     def _api_read(self, *, target: str, timeout: float) -> list:
+        target = str(target).strip()
+        if self.can_handle(target):
+            match = re.fullmatch(r"/(go|member)/([A-Za-z0-9_-]+)/?", urlsplit(target).path)
+            if match:
+                kind, name = match.groups()
+                if kind == "go":
+                    return self._api_node(node_name=name, limit=_NODE_DEFAULT_LIMIT, timeout=timeout)
+                return self._api_user(username=name, timeout=timeout)
         topic_id = _parse_topic_id(target)
         data = _get_json(_v2ex_url("/api/topics/show.json", id=topic_id))
         topic = data[0] if isinstance(data, list) and data else data
