@@ -218,7 +218,7 @@ class YouTubeChannel(Channel):
         ),
         Action(
             "subtitle",
-            "Full subtitle text of a video (manual or auto captions)",
+            "Full subtitle text of a video; raw.track says manual, auto or machine-translated",
             (
                 Param("target", "video link or id"),
                 Param("lang", "preferred languages, comma separated; by default falls back to the spoken language", required=False, default=_DEFAULT_LANGS),
@@ -289,6 +289,10 @@ class YouTubeChannel(Channel):
             if choice is None:
                 raise ReachError(NOT_FOUND, f"no subtitles in {', '.join(wanted)} for this video")
             code, automatic = choice
+            track = "manual"
+            if automatic:
+                translated = _is_machine_translated(info["automatic_captions"][code])
+                track = "machine-translated" if translated else "auto"
             left = deadline - time.monotonic()
             if left <= 0:
                 raise ReachError(TIMEOUT, f"finding the subtitle track used the whole {timeout:.0f}s")
@@ -308,7 +312,7 @@ class YouTubeChannel(Channel):
                 raise ReachError(NOT_FOUND, f"no subtitles in {', '.join(wanted)} for this video")
             with open(os.path.join(tmp, files[0]), encoding="utf-8", errors="replace") as fh:
                 text = vtt_to_text(fh.read())
-        return [make_item(title=info.get("title"), url=url, text=text, raw={"lang": code})]
+        return [make_item(title=info.get("title"), url=url, text=text, raw={"lang": code, "track": track})]
 
     def _whisper_transcribe(self, *, target: str, timeout: float) -> list:
         from agent_reach.transcribe import NoProviderConfigured, TranscribeError
