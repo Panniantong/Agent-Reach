@@ -164,7 +164,8 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
             # Search acceptance exercises the same route as an agent command, once.
             backends = [(None, None)] if search_only else action.backends
             for label, _ in backends:
-                out = run_action(ch, action.name, dict(action.live_test), timeout=timeout, only_backend=label)
+                out = run_action(ch, action.name, dict(action.live_test), timeout=timeout, only_backend=label,
+                                 _record_receipt=False)
                 label = out.get("backend") or label or (out["meta"]["attempts"][-1]["backend"] if out["meta"]["attempts"] else None)
                 passed = bool(out["ok"] and out["items"])
                 err = out["error"] or (None if passed else {"code": "EMPTY", "message": "succeeded but returned no items"})

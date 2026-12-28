@@ -12,7 +12,7 @@ _BARE_USERINFO_RE = re.compile(
 )
 _URL_QUERY_SECRET_RE = re.compile(
     r"([?&#](?:"
-    r"access[_-]?token|auth[_-]?token|token|bearer|"
+    r"access[_-]?token|auth[_-]?token|xsec[_-]?token|csrf[_-]?token|token|bearer|"
     r"api[_-]?key|key|password|passwd|secret|"
     r"signature|sig|session(?:id)?|cookie|credential"
     r")=)[^&#\s]*",
