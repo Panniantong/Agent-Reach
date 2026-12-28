@@ -75,15 +75,17 @@ def _launch_cloak(url: str, *, headless: bool = True):
     """Use the SDK's public launcher; one persistent profile, no site rules."""
     from cloakbrowser import launch_persistent_context
 
-    proxy = os.environ.get("REACH_BROWSER_PROXY")
+    proxy = (os.environ.get("REACH_BROWSER_PROXY") or "").strip()
     proxy_options = None
     if proxy:
         parsed = urlsplit(proxy if "://" in proxy else "http://" + proxy)
-        host = f"[{parsed.hostname}]" if parsed.hostname and ":" in parsed.hostname else parsed.hostname
-        proxy_options = {"server": f"{parsed.scheme}://{host}:{parsed.port}",
-                         "bypass": "localhost,127.0.0.1,[::1]"}
-        if parsed.username:
-            proxy_options.update(username=unquote(parsed.username), password=unquote(parsed.password or ""))
+        if parsed.hostname:
+            host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+            netloc = f"{host}:{parsed.port}" if parsed.port is not None else host
+            proxy_options = {"server": f"{parsed.scheme}://{netloc}",
+                             "bypass": "localhost,127.0.0.1,[::1]"}
+            if parsed.username:
+                proxy_options.update(username=unquote(parsed.username), password=unquote(parsed.password or ""))
 
 
     ctx = launch_persistent_context(
