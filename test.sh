@@ -21,17 +21,17 @@ trap cleanup EXIT INT TERM
 PYTHON_CMD=()
 for candidate in python3 python; do
     if command -v "$candidate" >/dev/null 2>&1 && \
-       "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'; then
+       "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'; then
         PYTHON_CMD=("$candidate")
         break
     fi
 done
 if [ ${#PYTHON_CMD[@]} -eq 0 ] && command -v py >/dev/null 2>&1 && \
-   py -3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'; then
+   py -3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'; then
     PYTHON_CMD=(py -3)
 fi
 if [ ${#PYTHON_CMD[@]} -eq 0 ]; then
-    echo "Python 3.10+ is required" >&2
+    echo "Python 3.11+ is required" >&2
     exit 1
 fi
 
