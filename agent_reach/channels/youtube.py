@@ -11,6 +11,7 @@ import time
 
 from agent_reach.runtime.result import (
     BAD_INPUT,
+    NEED_SETUP,
     NOT_FOUND,
     PLATFORM_BLOCKED,
     RATE_LIMITED,
@@ -228,8 +229,14 @@ class YouTubeChannel(Channel):
         ),
         Action(
             "transcribe",
-            "Speech-to-text of a video's audio (uses Groq/OpenAI Whisper quota)",
-            (Param("target", "video link or id"),),
+            "Upload video audio for speech-to-text (may incur charges)",
+            (
+                Param("target", "video link or id"),
+                Param("provider", "uses Groq if its key is set, otherwise OpenAI; does not switch after a failure. "
+                      "Only select openrouter with user consent. It may route audio to a provider "
+                      "with different retention and training policies.", required=False, default="auto",
+                      choices=("auto", "groq", "openai", "openrouter")),
+            ),
             (("whisper", "_whisper_transcribe"),),
             timeout=1800,
         ),
@@ -239,6 +246,24 @@ class YouTubeChannel(Channel):
         from agent_reach.utils.url import host_matches
 
         return host_matches(url, "youtube.com", "youtu.be")
+
+    def validate_params(self, action: str, params: dict) -> None:
+        if action != "transcribe":
+            return
+        from agent_reach.config import Config, ConfigError
+        from agent_reach.transcribe import TranscribeError, configured_providers
+
+        _video_url(params["target"])
+        try:
+            # Pin auto on the validated copy so the upload and its pause use the same provider.
+            params["provider"] = configured_providers(params["provider"], Config(read_only=True))[0]
+        except (ConfigError, OSError, UnicodeError):
+            raise ReachError(NEED_SETUP, "Check config.yaml syntax, permissions and symlinks.") from None
+        except TranscribeError as exc:
+            raise ReachError(exc.code, str(exc), hint=exc.hint) from None
+
+    def pause_scope(self, action: str, params: dict) -> str | None:
+        return params["provider"] if action == "transcribe" else None
 
     # ── unified entry backends ──
 
@@ -310,18 +335,16 @@ class YouTubeChannel(Channel):
                 text = vtt_to_text(fh.read())
         return [make_item(title=info.get("title"), url=url, text=text, raw={"lang": code})]
 
-    def _whisper_transcribe(self, *, target: str, timeout: float) -> list:
-        from agent_reach.transcribe import NoProviderConfigured, TranscribeError
+    def _whisper_transcribe(self, *, target: str, timeout: float, provider: str = "auto") -> list:
+        from agent_reach.transcribe import TranscribeError
         from agent_reach.transcribe import transcribe as _transcribe
 
         url = _video_url(target)
         try:
-            text = _transcribe(url)
-        except NoProviderConfigured:
-            raise ReachError(
-                "NEED_SETUP", "no Whisper API key configured",
-                hint="Ask the user for a free key from https://console.groq.com, then run `agent-reach configure groq-key`.",
-            ) from None
+            text = _transcribe(url, provider=provider, timeout=timeout)
         except TranscribeError as exc:
-            raise ReachError("UPSTREAM_BROKEN", str(exc)[:300]) from None
+            raise ReachError(
+                exc.code, str(exc)[:300], hint=exc.hint,
+                retry_after_seconds=exc.retry_after_seconds,
+            ) from None
         return [make_item(url=url, text=text)]

@@ -1011,18 +1011,27 @@ def uninstall(dry_run: bool = False) -> dict:
 
 # ── configure ──
 
-CONFIG_KEYS = {"groq-key": "groq_api_key", "openai-key": "openai_api_key", "proxy": "proxy", "github-token": "github_token",
-               "browser-port": "browser_port",
+CONFIG_KEYS = {
+    "groq-key": "groq_api_key",
+    "openai-key": "openai_api_key",
+    "openrouter-key": "openrouter_api_key",
+    "proxy": "proxy",
+    "github-token": "github_token",
+    "browser-port": "browser_port",
 }
 
 
 def configure(key: str, value: str) -> dict:
-    from agent_reach.config import Config
+    from agent_reach.config import Config, ConfigError, valid_openrouter_key
+    from agent_reach.utils.paths import PrivatePathError
 
     if key not in CONFIG_KEYS:
-        raise ReachError(BAD_INPUT, f"unknown key: {key}; valid: {', '.join(CONFIG_KEYS)}")
+        raise ReachError(BAD_INPUT, f"unknown key, valid names are {', '.join(CONFIG_KEYS)}")
     if not value:
         raise ReachError(BAD_INPUT, "empty value")
+    if key == "openrouter-key" and not valid_openrouter_key(value):
+        raise ReachError(BAD_INPUT, "OpenRouter API key is malformed.",
+                         hint="Enter the key from OpenRouter in your own terminal, without quotes or a Bearer prefix.")
     if key == "browser-port":
         if not (value.isascii() and value.isdigit()) or not 1024 <= int(value) <= 65535:
             raise ReachError(BAD_INPUT, "browser-port must be a number from 1024 to 65535")
@@ -1030,5 +1039,9 @@ def configure(key: str, value: str) -> dict:
 
         if browser.watcher_running():  # our browser on the old port; it reopens on the new one when next used
             browser.stop()
-    Config().set(CONFIG_KEYS[key], int(value) if key == "browser-port" else value)
+    try:
+        Config().set(CONFIG_KEYS[key], int(value) if key == "browser-port" else value)
+    except (ConfigError, PrivatePathError, OSError, UnicodeError):
+        raise ReachError(NEED_SETUP, "Could not save the private configuration.",
+                         hint="Check config.yaml syntax, file permissions and symlinks.") from None
     return {"key": key, "saved": True}

@@ -25,6 +25,7 @@ class Param:
     required: bool = True
     type: type = str
     default: object = None
+    choices: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,10 @@ class Channel(ABC):
 
     def validate_params(self, action: str, params: dict) -> None:
         """Reject site-specific invalid input before installation or session setup."""
+
+    def pause_scope(self, action: str, params: dict) -> Optional[str]:
+        """Return a backend pause scope for the validated parameters, if needed."""
+        return None
 
     def on_add(self) -> None:
         """Extra setup after tools are installed (e.g. register an MCP server)."""

@@ -50,6 +50,11 @@ class FakeResponse:
 # --- transcribe_chunk: provider routing -------------------------------- #
 
 
+@pytest.mark.parametrize("header, seconds", [("86400", 86400), (None, None), ("-5", None), ("1_2", None)])
+def test_openrouter_passes_only_positive_retry_after(header, seconds):
+    assert tr._openrouter_error(429, header).retry_after_seconds == seconds
+
+
 class TestTranscribeChunk:
     def test_routes_to_groq_endpoint(self, monkeypatch, fake_config, chunk_file):
         fake_config.set("groq_api_key", "gsk_test")
@@ -96,6 +101,20 @@ class TestTranscribeChunk:
         )
         with pytest.raises(tr.TranscribeError, match="HTTP 429"):
             tr.transcribe_chunk(chunk_file, "groq", config=fake_config)
+
+    @pytest.mark.parametrize("provider, field, key", [
+        ("groq", "groq_api_key", "gsk_" + "a" * 32),
+        ("openai", "openai_api_key", "sk-proj-" + "a" * 32),
+    ])
+    def test_provider_error_detail_is_redacted_before_cut(
+        self, monkeypatch, fake_config, chunk_file, provider, field, key,
+    ):
+        fake_config.set(field, key)
+        detail = "x" * 295 + " " + key + "tail"
+        monkeypatch.setattr(tr.requests, "post", lambda *args, **kwargs: FakeResponse(500, detail))
+        with pytest.raises(tr.TranscribeError) as caught:
+            tr.transcribe_chunk(chunk_file, provider, config=fake_config)
+        assert key[:4] not in str(caught.value)
 
     def test_unknown_provider(self, fake_config, chunk_file):
         with pytest.raises(tr.TranscribeError, match="unknown provider"):
@@ -847,5 +866,90 @@ class TestSubprocessDecoding:
 
         with pytest.raises(tr.TranscribeError, match="duration"):
             tr._probe_audio_duration(tmp_path / "audio.m4a")
+
+
+def test_openrouter_splits_by_duration_at_and_above_chunk_boundary(
+    monkeypatch, fake_config, chunk_file, tmp_path
+):
+    fake_config.set("openrouter_api_key", "sk-or-v1-" + "a" * 64)
+    compressed = tmp_path / "compressed.m4a"
+    compressed.write_bytes(b"compressed")
+    monkeypatch.setattr(tr, "compress_audio", lambda *_args: compressed)
+    calls = []
+
+    def fake_transcribe(chunk, provider, **kwargs):
+        calls.append((chunk, provider))
+        return "text"
+
+    monkeypatch.setattr(tr, "transcribe_chunk", fake_transcribe)
+    monkeypatch.setattr(tr, "chunk_audio", lambda *_: pytest.fail("unexpected split"))
+    monkeypatch.setattr(tr, "_probe_audio_duration", lambda _: 600.0)
+    assert tr.transcribe(str(chunk_file), provider="openrouter", config=fake_config,
+                         out_dir=tmp_path / "exact") == "text"
+    assert len(calls) == 1
+
+    calls.clear()
+    monkeypatch.setattr(tr, "chunk_audio", lambda *_: pytest.fail("duration noise must not split OpenRouter"))
+    monkeypatch.setattr(tr, "_probe_audio_duration", lambda _: 600.01)
+    assert tr.transcribe(str(chunk_file), provider="openrouter", config=fake_config,
+                         out_dir=tmp_path / "noise") == "text"
+    assert len(calls) == 1
+
+    calls.clear()
+    split = []
+
+    def split_audio(src, folder):
+        split.extend([folder / "chunk_000.m4a", folder / "chunk_001.m4a"])
+        for path in split:
+            path.write_bytes(b"chunk")
+        return split
+
+    monkeypatch.setattr(tr, "chunk_audio", split_audio)
+    monkeypatch.setattr(tr, "_probe_audio_duration", lambda _: 603.0)
+    assert tr.transcribe(str(chunk_file), provider="openrouter", config=fake_config,
+                         out_dir=tmp_path / "above") == "text\ntext"
+    assert len(calls) == 2
+
+
+def test_groq_keeps_byte_based_split_rule(monkeypatch, fake_config, chunk_file, tmp_path):
+    fake_config.set("groq_api_key", "gsk_test")
+    compressed = tmp_path / "compressed.m4a"
+    compressed.write_bytes(b"compressed")
+    monkeypatch.setattr(tr, "compress_audio", lambda *_args: compressed)
+    monkeypatch.setattr(tr, "_probe_audio_duration", lambda _: 600.01)
+    monkeypatch.setattr(tr, "chunk_audio", lambda *_: pytest.fail("duration alone must not split Groq"))
+    monkeypatch.setattr(tr, "transcribe_chunk", lambda *_args, **_kwargs: "text")
+    assert tr.transcribe(str(chunk_file), provider="groq", config=fake_config,
+                         out_dir=tmp_path / "groq") == "text"
+
+
+def test_openrouter_size_error_uses_documented_decimal_limit(tmp_path):
+    path = tmp_path / "large.m4a"
+    path.write_bytes(b"x" * (tr.OPENROUTER_AUDIO_BYTES + 1))
+    with pytest.raises(tr.TranscribeError, match=r"24,000,000 bytes / 24 MB"):
+        tr._require_size_at_most(path, tr.OPENROUTER_AUDIO_BYTES, "OpenRouter audio")
+
+
+def test_media_failure_detail_is_redacted_before_the_cut(monkeypatch):
+    key = "sk-or-v1-" + "a" * 64
+    proc = type("Process", (), {"returncode": 1, "stderr": "x" * 290 + key + "tail"})()
+    monkeypatch.setattr(tr.subprocess, "run", lambda *args, **kwargs: proc)
+    with pytest.raises(tr.TranscribeError) as caught:
+        tr._run(["yt-dlp", "video"], timeout=1)
+    assert key not in str(caught.value)
+    assert "x" * 290 in str(caught.value)
+
+
+def test_probe_oserror_detail_is_redacted(monkeypatch, tmp_path):
+    key = "sk-or-v1-" + "b" * 64
+    monkeypatch.setattr(tr, "_require", lambda _: None)
+
+    def fail(*args, **kwargs):
+        raise OSError(key)
+
+    monkeypatch.setattr(tr.subprocess, "run", fail)
+    with pytest.raises(tr.TranscribeError) as caught:
+        tr._probe_audio_duration(tmp_path / "audio.m4a")
+    assert key not in str(caught.value)
 
 

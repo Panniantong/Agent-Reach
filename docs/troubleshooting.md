@@ -21,6 +21,21 @@ Every failed command returns `ok: false` and an `error` with `code`, `message` a
 | `NOT_FOUND` | the content does not exist | check the link, id or username |
 | `BAD_INPUT` | wrong arguments or unknown channel/action | run `agent-reach channels` for valid actions and usage |
 
+## YouTube transcription providers
+
+`auto` uses Groq when its key is set, otherwise OpenAI. It does not switch providers after a failure. Only `--provider openrouter` sends audio to OpenRouter. If it fails, Agent Reach never switches providers. A retryable transcription failure briefly pauses the selected provider, even when the YouTube download failed. Other providers and other YouTube actions keep working. With OpenRouter, key or credit problems cause no pause, so you can retry as soon as you fix them.
+
+| OpenRouter error | What to do |
+|---|---|
+| `401` | Run `agent-reach configure openrouter-key` in your terminal. Use the hidden prompt or pipe the key with `--stdin`. Never put a key in a command argument or chat. |
+| `402` | Check your balance and the spending limit on the key. |
+| `403` | Check the key's permissions, access to the model and any account policies that restrict use. |
+| `400` or `413` | Check that the link plays or pick a shorter video. You can also use `auto` with Groq or OpenAI. If the video has subtitles, run `agent-reach youtube subtitle <url>`. |
+| `429` | Wait the seconds shown in the error hint, up to one hour. If no usable wait is given, wait one minute. Only OpenRouter transcription pauses. Other providers and other YouTube actions still work. |
+| Timeout or network error | After an upload, check your connection and OpenRouter activity before retrying. The error warns that retrying may cause a duplicate charge. For long audio, it names the failed part. Agent Reach sends the parts in order and each can be billed separately. |
+
+`yt-dlp` and `ffmpeg` show their own errors with keys redacted. OpenRouter errors never show the response body. Groq and OpenAI errors include a short, redacted excerpt.
+
 ## Doctor statuses
 
 | Status | Meaning | What to do |

@@ -6,6 +6,7 @@ directories; the private directory is created only on the first write.
 """
 
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -23,6 +24,12 @@ from agent_reach.utils.paths import (
 )
 
 _MAX_CONFIG_BYTES = 1024 * 1024
+_OPENROUTER_KEY_RE = re.compile(r"sk-or-v1-[A-Za-z0-9_-]{1,111}")
+
+
+def valid_openrouter_key(value: object) -> bool:
+    """Only accept OpenRouter API keys, including when supplied through the environment."""
+    return isinstance(value, str) and _OPENROUTER_KEY_RE.fullmatch(value) is not None
 
 
 class ConfigError(RuntimeError):
@@ -135,7 +142,11 @@ class Config:
             self.data = {}
             return
 
-        loaded = yaml.safe_load(payload)
+        try:
+            loaded = yaml.safe_load(payload)
+        except (yaml.YAMLError, ValueError, TypeError, RecursionError):
+            # Parser diagnostics can include entire lines of credentials.
+            raise ConfigError("Invalid YAML in config.yaml") from None
         if loaded is None:
             loaded = {}
         if not isinstance(loaded, dict):

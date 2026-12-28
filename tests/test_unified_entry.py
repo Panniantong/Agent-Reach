@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Unified entry: backend fallback, error selection, JSON contract, routing, parsers."""
 
+import io
 import json
 import time
 import urllib.error
@@ -11,8 +12,9 @@ from agent_reach.channels.base import Action, Channel, Param
 from agent_reach.channels.github import GitHubChannel, _parse_target
 from agent_reach.channels.v2ex import _parse_topic_id
 from agent_reach.channels.web import _parse_exa_text
-from agent_reach.channels.youtube import vtt_to_text
+from agent_reach.channels.youtube import YouTubeChannel, vtt_to_text
 from agent_reach.runtime import cli as unified
+from agent_reach.runtime import state
 from agent_reach.runtime.dispatch import run_action
 from agent_reach.runtime.result import ReachError, classify
 
@@ -113,6 +115,16 @@ def test_real_failure_is_reported_over_not_installed():
 def test_all_backends_missing_reports_need_setup():
     ch = FakeChannel(first=_raise("NEED_SETUP"), second=_raise("NEED_SETUP"))
     assert run_action(ch, "search", {"query": "q"})["error"]["code"] == "NEED_SETUP"
+    assert set(state.load()["backend_health"]["fake"]["search"]) == {"first", "second"}
+
+
+def test_one_pause_scope_for_all_backends_skips_setup_failures(monkeypatch):
+    ch = FakeChannel(first=_raise("NEED_SETUP"), second=_raise("TIMEOUT"))
+    calls = []
+    monkeypatch.setattr(ch, "pause_scope", lambda action, params: calls.append(action) or "shared")
+    run_action(ch, "search", {"query": "q"})
+    assert calls == ["search"]
+    assert set(state.load()["backend_health"]["fake"]["search"]) == {"second:shared"}
 
 
 def test_params_are_validated_and_defaulted_before_any_backend_runs():
@@ -137,6 +149,94 @@ def test_hung_backend_is_abandoned_at_the_deadline():
     assert time.monotonic() - started < 3
     assert out["ok"] is False
     assert out["error"]["code"] == "TIMEOUT"
+
+
+def _youtube_provider_channel(monkeypatch, method):
+    channel = YouTubeChannel()
+    monkeypatch.setattr(channel, "validate_params", lambda *args: None)
+    monkeypatch.setattr(channel, "_whisper_transcribe", method)
+    return channel
+
+
+def test_provider_pauses_are_scoped_in_both_directions(monkeypatch):
+    def fail(**kwargs):
+        raise ReachError("UPSTREAM_BROKEN", "failed")
+
+    def succeed(**kwargs):
+        return [{"text": "ok"}]
+
+    channel = _youtube_provider_channel(monkeypatch, fail)
+    assert not run_action(channel, "transcribe", {"target": "x", "provider": "groq"})["ok"]
+    saved = state.load()["backend_health"]["youtube"]["transcribe"]
+    assert "whisper:groq" in saved and "whisper" not in saved
+
+    monkeypatch.setattr(channel, "_whisper_transcribe", succeed)
+    assert run_action(channel, "transcribe", {"target": "x", "provider": "openrouter"})["ok"]
+
+    monkeypatch.setattr(channel, "_whisper_transcribe", fail)
+    assert not run_action(channel, "transcribe", {"target": "x", "provider": "openrouter"})["ok"]
+    monkeypatch.setattr(channel, "_whisper_transcribe", succeed)
+    assert run_action(channel, "transcribe", {"target": "x", "provider": "groq"},
+                      only_backend="whisper")["ok"]
+    assert set(state.load()["backend_health"]["youtube"]["transcribe"]) == {"whisper:openrouter"}
+    assert run_action(channel, "transcribe", {"target": "x", "provider": "groq"})["ok"]
+
+
+def test_auto_shares_pause_with_first_configured_provider(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    calls = []
+
+    def fail(provider, **kwargs):
+        calls.append(provider)
+        raise ReachError("UPSTREAM_BROKEN", "failed")
+
+    channel = YouTubeChannel()
+    monkeypatch.setattr(channel, "_whisper_transcribe", fail)
+    target = "jNQXAC9IVRw"
+    run_action(channel, "transcribe", {"target": target, "provider": "auto"})
+    saved = state.load()["backend_health"]["youtube"]["transcribe"]
+    assert "whisper:groq" in saved
+    assert "whisper:auto" not in saved
+    run_action(channel, "transcribe", {"target": target, "provider": "groq"})
+    monkeypatch.delenv("GROQ_API_KEY")
+    run_action(channel, "transcribe", {"target": target})
+    run_action(channel, "transcribe", {"target": target, "provider": "openai"})
+    assert calls == ["groq", "openai"]
+
+
+def test_youtube_auto_help_describes_single_provider_selection():
+    transcribe_action = next(action for action in YouTubeChannel.actions if action.name == "transcribe")
+    provider = next(param for param in transcribe_action.params if param.name == "provider")
+    assert provider.help.startswith(
+        "uses Groq if its key is set, otherwise OpenAI; does not switch after a failure."
+    )
+
+
+def test_dispatch_timeout_is_scoped_to_provider(monkeypatch):
+    def hang(**kwargs):
+        time.sleep(2)
+        return []
+
+    channel = _youtube_provider_channel(monkeypatch, hang)
+    out = run_action(channel, "transcribe", {"target": "x", "provider": "openrouter"}, timeout=0.05)
+    assert out["error"]["code"] == "TIMEOUT"
+    assert "whisper:openrouter" in state.load()["backend_health"]["youtube"]["transcribe"]
+
+
+def test_paused_provider_error_names_provider_and_remaining_seconds(monkeypatch):
+    calls = []
+
+    def fail(**kwargs):
+        calls.append(True)
+        raise ReachError("TIMEOUT", "failed")
+
+    channel = _youtube_provider_channel(monkeypatch, fail)
+    run_action(channel, "transcribe", {"target": "x", "provider": "openrouter"})
+    out = run_action(channel, "transcribe", {"target": "x", "provider": "openrouter"})
+    assert out["error"]["code"] == "TIMEOUT"
+    assert "openrouter" in out["error"]["message"] and "seconds" in out["error"]["message"]
+    assert len(calls) == 1
 
 
 def test_unexpected_exception_becomes_upstream_broken():
@@ -197,6 +297,38 @@ def test_failures_still_print_an_envelope_and_exit_one(capsys, fake_cli):
     assert set(out) == ENVELOPE_KEYS
     assert out["error"]["code"] == "BAD_INPUT"
     assert "usage: agent-reach fake search <query>" in out["error"]["message"]
+
+
+def test_youtube_transcribe_parse_error_keeps_argparse_detail_and_usage(capsys, monkeypatch):
+    monkeypatch.setattr(unified, "unified_channels", lambda: [YouTubeChannel()])
+    code, out = _run(capsys, ["youtube", "transcribe"])
+    assert code == 1
+    assert "required: target" in out["error"]["message"]
+    assert "usage: agent-reach youtube transcribe <target> [--provider PROVIDER]" in out["error"]["message"]
+    code, out = _run(capsys, ["youtube", "transcribe", "jNQXAC9IVRw", "--provider", "unknown"])
+    assert code == 1 and "invalid choice" in out["error"]["message"]
+    assert "usage: agent-reach youtube transcribe" in out["error"]["message"]
+
+
+def test_configure_safe_messages_list_names_without_echoing_input(capsys, monkeypatch):
+    monkeypatch.setattr(unified, "unified_channels", lambda: [])
+    secret_name = "sk-or-v1-" + "a" * 64
+    for args in (["configure"], ["configure", secret_name]):
+        monkeypatch.setattr(unified.sys, "stdin", io.StringIO(""))
+        code, out = _run(capsys, args)
+        assert code == 1 and out["error"]["code"] == "BAD_INPUT"
+        assert "groq-key" in out["error"]["message"]
+        assert secret_name not in json.dumps(out)
+    monkeypatch.setattr(unified.sys, "stdin", io.StringIO(""))
+    code, out = _run(capsys, ["configure", "groq-key", "value", "extra"])
+    assert code == 1 and "Invalid configure arguments" in out["error"]["message"]
+
+
+def test_missing_groq_and_auto_hints_at_free_groq_key(capsys, monkeypatch):
+    monkeypatch.setattr(unified, "unified_channels", lambda: [YouTubeChannel()])
+    for provider in ("auto", "groq"):
+        code, out = _run(capsys, ["youtube", "transcribe", "jNQXAC9IVRw", "--provider", provider])
+        assert code == 1 and "https://console.groq.com" in out["error"]["hint"]
 
 
 def test_read_routes_by_url(capsys, fake_cli):

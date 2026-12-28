@@ -6,6 +6,36 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## Unreleased / 未发布
+
+中文：
+
+- YouTube 语音转文字现在可以手动选 OpenRouter。已配置 Groq 时用 Groq，否则用 OpenAI。
+- 音频会离开本机。OpenRouter 从 DeepInfra、Together 和 Groq 中选一家处理音频。请先了解[数据如何处理](https://openrouter.ai/docs/guides/privacy/provider-logging)和[哪些服务商能收到音频](https://openrouter.ai/docs/guides/routing/provider-selection)。
+- 超过 10 分钟的音频会分段发给 OpenRouter。每段都可能收费。
+
+English:
+
+- YouTube transcription can now use OpenRouter. It uses Groq when configured, otherwise OpenAI.
+- Audio leaves your device. OpenRouter chooses DeepInfra, Together or Groq to process it. First check [how your data is handled](https://openrouter.ai/docs/guides/privacy/provider-logging) and [who can receive it](https://openrouter.ai/docs/guides/routing/provider-selection).
+- Agent Reach sends audio longer than 10 minutes to OpenRouter in parts. You may be charged for each part.
+
+中文（技术细节）：
+- `auto` 有 Groq Key 时只用 Groq，没有 Groq Key 时只用 OpenAI。一次失败后不会自动换服务商。只有指定 `--provider openrouter` 才会用 OpenRouter。服务商无效或缺少密钥时，在下载音频前报错。
+- 新增 `openrouter_api_key` 和 `OPENROUTER_API_KEY`。运行 `agent-reach configure openrouter-key` 时，按提示输入密钥（输入时不显示），或通过 `--stdin` 传入。不要把密钥写进命令参数或发到聊天里。
+- OpenRouter 转录需要付费，默认使用 OpenAI 开源的 `openai/whisper-large-v3`。OpenAI 不在 OpenRouter 上托管这个模型。请求采用兼容 OpenAI 的 multipart 格式。OpenRouter 文档注明，上游处理每个请求的时限为 60 秒。因此，超过 10 分钟的音频会分段依次发送，每次请求都可能收费。每次上传最多 24,000,000 字节。总时长和分段数上限仍为 4 小时和 24 段。
+- 可重试的转录失败会让所选服务商短暂停用，即使失败发生在 YouTube 下载阶段。其他服务商和 YouTube 的其他操作不受影响。OpenRouter 返回 429 时，按报错提示中的秒数等待，最长一小时；没有可用的等待时间时等一分钟。OpenRouter 的密钥或余额有问题时不会暂停，修复后可立即重试。
+- `yt-dlp` 和 `ffmpeg` 的报错保留原文，密钥会被遮盖。OpenRouter 报错时绝不显示响应正文。Groq 和 OpenAI 的报错仍会显示一小段已隐去敏感信息的响应。
+- 上传时使用私有临时目录，限制等待时间和响应读取量，禁止重定向。请求去向、日志记录、数据保留和训练政策取决于 OpenRouter 账号设置和实际处理音频的服务商。本次变更不承诺零数据保留。尚未连接 OpenRouter 实测。
+
+English (technical):
+- `auto` uses only Groq when its key is configured, or only OpenAI when no Groq key is configured. It never switches providers after a failure. OpenRouter requires `--provider openrouter`. Agent Reach rejects invalid providers and missing keys before downloading audio.
+- Added `openrouter_api_key` and `OPENROUTER_API_KEY`. Use the hidden prompt in `agent-reach configure openrouter-key` or pass the key via `--stdin`. Never put a key in a command argument or chat.
+- The paid OpenRouter option defaults to `openai/whisper-large-v3`, an open-source model from OpenAI. OpenAI does not host this model on OpenRouter. Requests use the OpenAI-compatible multipart format. OpenRouter documents a 60-second upstream processing limit per request. Agent Reach therefore splits audio longer than 10 minutes and sends the parts in order. Each request may incur a charge. Each upload is capped at 24,000,000 bytes. The existing limits of 4 hours and 24 chunks still apply.
+- A retryable transcription failure briefly pauses the selected provider, even when the YouTube download failed. Other providers and other YouTube actions keep working. For an OpenRouter 429, wait the seconds shown in the error hint, up to one hour. If no usable wait is given, wait one minute. OpenRouter key or credit problems cause no pause. You can retry immediately after fixing them.
+- `yt-dlp` and `ffmpeg` errors show the tools' own messages with keys redacted. OpenRouter errors never show the response body. Groq and OpenAI errors still include a short, redacted excerpt.
+- Agent Reach uses private temporary directories for uploads. It limits wait times and response sizes and refuses redirects. OpenRouter account settings and the serving provider determine routing, logging, retention and training policies. This change does not claim zero data retention. This integration has not been tested against the live OpenRouter service.
+
 ## [1.6.3] - 2026-12-22
 
 中文：

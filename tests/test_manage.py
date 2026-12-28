@@ -755,6 +755,42 @@ def test_configure_saves_known_keys_only(env):
         manage.configure("twitter-cookies", "x")
 
 
+@pytest.mark.parametrize("value", [
+    "sk-or-v1-a",
+    "sk-or-v1-" + "A_-9" * 20,
+])
+def test_openrouter_key_accepts_documented_shape(value):
+    from agent_reach.config import valid_openrouter_key
+
+    assert valid_openrouter_key(value)
+
+
+@pytest.mark.parametrize("value", [
+    "sk-or-v1-",
+    "sk-or-v1-" + "a" * 112,
+    "sk-or-v1-a b",
+    "Bearer sk-or-v1-a",
+    "sk-or-v1-a\n",
+    "sk-or-v1-a\"",
+    "sk-or-v1-a sk-or-v1-b",
+])
+def test_openrouter_key_rejects_malformed_or_overlong_values(value):
+    from agent_reach.config import valid_openrouter_key
+
+    assert not valid_openrouter_key(value)
+
+
+def test_setup_preserves_openrouter_key_without_reporting_it_and_uninstall_removes_it(env):
+    from agent_reach.config import Config
+
+    key = "sk-or-v1-" + "ab" * 32
+    manage.configure("openrouter-key", key)
+    assert key not in json.dumps([manage.setup(), manage.doctor(), manage.uninstall(dry_run=True)])
+    assert Config(read_only=True).get("openrouter_api_key") == key
+    manage.uninstall()
+    assert not Config.CONFIG_FILE.exists()
+
+
 def test_configure_browser_port_moves_the_dedicated_browser(env, monkeypatch):
     from agent_reach.runtime import browser
 
