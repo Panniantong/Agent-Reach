@@ -1,5 +1,6 @@
 """Shared Cloak browser, Chrome fallback, extension and cookie lifecycle."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -54,6 +55,47 @@ def test_extension_installs_at_a_stable_path_and_refreshes_only_on_new_release(h
     assert browser.refresh_extension(upgrade=True) == {"version": "1.0.2", "updated": True}
     assert browser.extension_version() == "1.0.2"
     assert browser._load_state()["extension_version"] == "1.0.2"
+
+
+@pytest.mark.parametrize("prefix", ["sha256", "SHA256", None])
+def test_extension_installs_with_matching_or_missing_digest(home, monkeypatch, tmp_path, prefix):
+    archive = _zip(tmp_path / "v1.zip", {"manifest.json": ('{"version": "1.0.1"}', 0o644)})
+    asset = {"name": "opencli-extension-v1.zip", "browser_download_url": "u1"}
+    if prefix:
+        asset["digest"] = f"{prefix}:{hashlib.sha256(archive.read_bytes()).hexdigest()}"
+    _fake_downloads(monkeypatch, {browser.OPENCLI_RELEASE_API: {"assets": [asset]}}, {"u1": archive})
+
+    assert browser.refresh_extension() == {"version": "1.0.1", "updated": True}
+    assert browser.extension_version() == "1.0.1"
+
+
+@pytest.mark.parametrize("digest", [
+    None, 123, "", "malformed", "sha256:abc", "sha256:" + "g" * 64, "sha512:" + "0" * 128,
+])
+def test_extension_rejects_invalid_or_unsupported_digest(home, monkeypatch, tmp_path, digest):
+    from agent_reach.runtime.result import ReachError
+
+    archive = _zip(tmp_path / "v1.zip", {"manifest.json": ('{"version": "1.0.1"}', 0o644)})
+    asset = {"name": "opencli-extension-v1.zip", "browser_download_url": "u1", "digest": digest}
+    _fake_downloads(monkeypatch, {browser.OPENCLI_RELEASE_API: {"assets": [asset]}}, {"u1": archive})
+    monkeypatch.setattr(browser, "_unzip", lambda *args: pytest.fail("unpacked an unverified archive"))
+
+    with pytest.raises(ReachError, match="invalid or unsupported digest"):
+        browser.refresh_extension()
+    assert browser.extension_version() is None
+
+
+@pytest.mark.parametrize("prefix", ["sha256", "SHA256"])
+def test_extension_digest_mismatch_keeps_current_copy_without_unpacking(home, monkeypatch, tmp_path, prefix):
+    browser.extension_dir().mkdir(parents=True)
+    (browser.extension_dir() / "manifest.json").write_text('{"version": "1.0.0"}')
+    archive = _zip(tmp_path / "v1.zip", {"manifest.json": ('{"version": "1.0.1"}', 0o644)})
+    asset = {"name": "opencli-extension-v1.zip", "browser_download_url": "u1", "digest": prefix + ":" + "0" * 64}
+    _fake_downloads(monkeypatch, {browser.OPENCLI_RELEASE_API: {"assets": [asset]}}, {"u1": archive})
+    monkeypatch.setattr(browser, "_unzip", lambda *args: pytest.fail("unpacked an unverified archive"))
+
+    assert browser.refresh_extension(upgrade=True) == {"version": "1.0.0", "updated": False}
+    assert browser.extension_version() == "1.0.0"
 
 
 def test_extension_refresh_offline_keeps_the_current_copy(home, monkeypatch):
