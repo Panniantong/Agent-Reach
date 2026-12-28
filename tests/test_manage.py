@@ -636,6 +636,22 @@ def test_uninstall_closes_the_browser_instead_of_refusing(env):
 # ── skill ──
 
 
+@pytest.mark.parametrize(("locale", "expected"), [
+    ({"AGENT_REACH_LANG": "zh", "LC_ALL": "en_US.UTF-8"}, "zh"),
+    ({"AGENT_REACH_LANG": "en", "LC_ALL": "zh_CN.UTF-8"}, "en"),
+    ({"LC_ALL": "zh_CN.UTF-8", "LC_MESSAGES": "en"}, "zh"),
+    ({"LC_MESSAGES": "zh-TW", "LANG": "en_US.UTF-8"}, "zh"),
+    ({"LC_ALL": "C", "LANG": "en_US.UTF-8"}, "en"),
+    ({}, "zh"),
+])
+def test_skill_uses_first_supported_locale(monkeypatch, locale, expected):
+    for name in ("AGENT_REACH_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in locale.items():
+        monkeypatch.setenv(name, value)
+    assert manage.render_skill() == manage.render_skill(expected)
+
+
 def test_skill_lists_every_channel_and_has_no_placeholders(env):
     for lang in ("zh", "en"):
         text = manage.render_skill(lang)
