@@ -449,7 +449,7 @@ def _cmd_login(args: Sequence[str]) -> int:
         return _mgmt("reuse login", session_reuse.prepare, ch.name, force=True)
     if ns.import_existing and ch.session:
         copied = import_legacy_state(ch.session, ch.legacy_state)
-        if copied:
+        if copied and has_login_state(ch.session):
             return _emit(envelope(channel=ch.name, action="login", backend=ch.session,
                                   items=[{"imported": copied}]))
     if ch.login_url and not ns.sync:
