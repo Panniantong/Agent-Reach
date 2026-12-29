@@ -182,7 +182,7 @@ About logins: some platforms reuse the logins already on your computer. Want a s
 
 ## After Install: Managing It
 
-Everything Agent Reach installs (each channel's tools, logins and settings) lives in one folder on your computer (`~/.agent-reach/`) instead of being scattered around. That makes upgrading, managing and removing it easy: one sentence does it.
+Agent Reach keeps its tools, logins, and settings in `~/.agent-reach/` on your computer. It also writes the skill to `~/.agents/skills/agent-reach` and links it into detected host-agent skill directories (or writes a copy when symlinks aren't available) so agents can discover it automatically. That keeps management simple: your main state still lives in `~/.agent-reach/`.
 
 Just tell your agent in plain words:
 
