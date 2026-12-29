@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 from urllib.parse import urlencode
 
@@ -52,7 +53,42 @@ def _parse_target(target: str):
     return owner, repo, int(number) if number else None
 
 
+def _seconds_until(reset) -> int | None:
+    """Seconds until a rate-limit reset (epoch), or None when it is missing or not in the next hour."""
+    try:
+        wait = int(reset) - int(time.time()) + 1
+    except (TypeError, ValueError):
+        return None
+    return wait if 0 < wait <= 3600 else None
+
+
+def _rate_limited(message: str, retry_after: int | None) -> ReachError:
+    """GitHub limits search per minute and everything else per hour, so pass on the wait it gave."""
+    hint = f"Wait {retry_after} seconds before retrying this channel." if retry_after else None
+    return ReachError(RATE_LIMITED, message, hint=hint, retry_after=retry_after)
+
+
+def _header_wait(headers) -> int | None:
+    retry_after = str(headers.get("Retry-After") or "")
+    if retry_after.isdecimal():
+        return int(retry_after)
+    if headers.get("X-RateLimit-Remaining") == "0":
+        return _seconds_until(headers.get("X-RateLimit-Reset"))
+    return None
+
+
+def _gh_wait(path: str, timeout: float) -> int | None:
+    """gh prints no headers on failure; /rate_limit has the same reset time and uses no quota."""
+    try:
+        out = run_cmd(["gh", "api", "rate_limit"], timeout=min(timeout, 5), env=_GH_READ_ONLY_ENV)
+        resource = "search" if path.startswith("/search/") else "core"
+        return _seconds_until(json.loads(out)["resources"][resource]["reset"])
+    except (ReachError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _gh_get(path: str, timeout: float, accept: str = "application/vnd.github+json") -> bytes:
+    started = time.monotonic()
     try:
         out = run_cmd(
             ["gh", "api", "-H", f"Accept: {accept}", path],
@@ -66,7 +102,9 @@ def _gh_get(path: str, timeout: float, accept: str = "application/vnd.github+jso
         if "gh auth login" in err or "authentication" in err:
             raise ReachError(NEED_SETUP, "gh has no usable credentials; try the public GitHub API") from None
         if "rate limit" in err:
-            raise ReachError(RATE_LIMITED, exc.message) from None
+            # A secondary limit is not in /rate_limit; asking again would only add load.
+            wait = None if "secondary" in err else _gh_wait(path, timeout - (time.monotonic() - started))
+            raise _rate_limited(exc.message, wait) from None
         raise
     return out.encode("utf-8")
 
@@ -88,7 +126,8 @@ def _api_get(path: str, timeout: float, accept: str = "application/vnd.github+js
         if exc.code == 429 or (exc.code == 403 and (
             exc.headers.get("X-RateLimit-Remaining") == "0" or exc.headers.get("Retry-After")
         )):
-            raise ReachError(RATE_LIMITED, "GitHub API rate limit (60/hour without a token)") from None
+            raise _rate_limited("GitHub API rate limit reached (lower without a token)",
+                                _header_wait(exc.headers)) from None
         if exc.code == 403:
             raise ReachError(UPSTREAM_BROKEN, "GitHub API denied this request (HTTP 403); no rate-limit evidence") from None
         raise
