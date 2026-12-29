@@ -27,6 +27,7 @@ from .result import (
 DEFAULT_TIMEOUT = 30.0
 BROWSER_SEARCH_INTERVAL = 10.0
 BACKEND_PAUSE_SECONDS = {TIMEOUT: 60, UPSTREAM_BROKEN: 120, NEED_SETUP: 60}
+#: Pause after a rate limit when the platform does not say how long to wait; also the longest pause.
 RATE_LIMIT_SECONDS = 3600
 
 
@@ -95,7 +96,10 @@ def cooldown(channel: str) -> Optional[dict]:
     saved = state.load()
     for failure in (saved.get("cooldowns", {}).get(channel, {}),
                     saved.get("setup_failures", {}).get(channel, {})):
-        left = RATE_LIMIT_SECONDS - state.age_seconds(failure.get("at"))
+        pause = failure.get("retry_after_seconds")
+        if isinstance(pause, bool) or not isinstance(pause, (int, float)) or not 0 < pause <= RATE_LIMIT_SECONDS:
+            pause = RATE_LIMIT_SECONDS
+        left = pause - state.age_seconds(failure.get("at"))
         if failure.get("code") == RATE_LIMITED and left > 0:
             return {"code": RATE_LIMITED, "message": failure.get("message") or "Rate limited",
                     "retry_after_seconds": max(1, int(left))}
@@ -126,7 +130,8 @@ def _remember(channel: Channel, action: str, backend: str, error: Optional[Reach
             health[backend] = {"code": error.code, "at": stamp, "fingerprint": signature}
         if error is not None and error.code == RATE_LIMITED:
             saved.setdefault("cooldowns", {})[channel.name] = {
-                "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp}
+                "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp,
+                "retry_after_seconds": error.retry_after}
     state.mutate(change)
 
 

@@ -48,13 +48,19 @@ _MAX_MESSAGE_CHARS = 500
 
 
 class ReachError(Exception):
-    """A failure with a unified code; upstream messages and hints are passed through unchanged."""
+    """A failure with a unified code; upstream messages and hints are passed through unchanged.
 
-    def __init__(self, code: str, message: str, hint: Optional[str] = None):
+    `retry_after` is how many seconds a RATE_LIMITED platform said to wait, or
+    None when it did not say.
+    """
+
+    def __init__(self, code: str, message: str, hint: Optional[str] = None,
+                 retry_after: Optional[int] = None):
         super().__init__(message)
         self.code = code
         self.message = message
         self.hint = hint
+        self.retry_after = retry_after
 
 
 def _clean(text: object) -> str:
