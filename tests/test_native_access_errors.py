@@ -1,5 +1,7 @@
 """Local credential setup, denied requests and platform challenges stay distinct."""
 import json
+import threading
+import time
 import urllib.error
 
 import pytest
@@ -169,4 +171,32 @@ def test_github_missing_repo_and_readme_failures_stay_errors(monkeypatch, status
     assert out['ok'] is False
     assert out['error']['code'] == code
     assert out['items'] == []
-    assert len(calls) == (1 if status == 404 else 2)
+    assert calls.count('https://api.github.com/repos/example/code-only') == 1
+
+
+def test_github_repository_and_readme_are_requested_together():
+    both_in_flight = threading.Barrier(2, timeout=5)
+
+    def get(path, timeout, accept=None):
+        both_in_flight.wait()
+        return b'# Demo' if path.endswith('/readme') else b'{"full_name": "example/demo"}'
+
+    items = github.GitHubChannel._read(get, 'example/demo', 30)
+    assert (items[0]['title'], items[0]['text']) == ('example/demo', '# Demo')
+
+
+def test_github_missing_repository_does_not_wait_for_the_readme():
+    release = threading.Event()
+
+    def get(path, timeout, accept=None):
+        if path.endswith('/readme'):
+            release.wait(5)
+        raise ReachError('NOT_FOUND', path)
+
+    started = time.monotonic()
+    with pytest.raises(ReachError) as exc:
+        github.GitHubChannel._read(get, 'example/missing', 30)
+    elapsed = time.monotonic() - started
+    release.set()
+    assert exc.value.message == '/repos/example/missing'
+    assert elapsed < 2

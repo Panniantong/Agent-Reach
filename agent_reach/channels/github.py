@@ -6,7 +6,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import urllib.error
+from concurrent.futures import Future
 from urllib.parse import urlencode
 
 from agent_reach.runtime.result import (
@@ -160,10 +162,19 @@ class GitHubChannel(Channel):
     def _read(get, target: str, timeout: float) -> list:
         owner, repo, number = _parse_target(target)
         if number is None:
+            readme: Future[bytes] = Future()
+
+            def fetch_readme() -> None:
+                try:
+                    readme.set_result(get(f"/repos/{owner}/{repo}/readme", timeout / 2, "application/vnd.github.raw"))
+                except BaseException as exc:  # noqa: BLE001 - re-raised by readme.result()
+                    readme.set_exception(exc)
+
+            # A daemon thread, so a slow README cannot keep the process alive after an error or timeout.
+            threading.Thread(target=fetch_readme, daemon=True).start()
             info = json.loads(get(f"/repos/{owner}/{repo}", timeout / 2))
             try:
-                readme = get(f"/repos/{owner}/{repo}/readme", timeout / 2, "application/vnd.github.raw")
-                readme_text = readme.decode("utf-8", errors="replace")[:_README_MAX_CHARS]
+                readme_text = readme.result().decode("utf-8", errors="replace")[:_README_MAX_CHARS]
             except ReachError as exc:
                 if exc.code != NOT_FOUND:
                     raise
