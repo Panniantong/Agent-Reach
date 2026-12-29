@@ -36,7 +36,9 @@ def launch_spec() -> tuple[list[str], str]:
         raise ReachError(NEED_SETUP, "Run agent-reach add CHANNEL to install Node and OpenCLI")
     resolved = Path(exe).resolve()
     # npm on Windows uses a .cmd shim beside node_modules; POSIX uses a symlink.
-    candidates = [*resolved.parents, Path(exe).parent / "node_modules" / "@jackwener" / "opencli"]
+    # A local npm install puts .cmd in node_modules/.bin instead, one level deeper.
+    candidates = [*resolved.parents, Path(exe).parent / "node_modules" / "@jackwener" / "opencli",
+                  Path(exe).parent.parent / "@jackwener" / "opencli"]
     for root in candidates:
         daemon = root / "dist" / "src" / "daemon.js"
         package = root / "package.json"
