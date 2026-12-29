@@ -182,6 +182,15 @@ def _run(capsys, argv):
     return code, json.loads(lines[0])
 
 
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_action_keeps_unicode_line_breaks_inside_one_json_line(capsys, fake_cli, separator):
+    text = f"first{separator}second"
+    fake_cli.first = lambda **kw: [{"text": text}]
+    code, out = _run(capsys, ["fake", "search", "example"])
+    assert code == 0
+    assert out["items"][0]["text"] == text
+
+
 def test_action_prints_one_envelope_and_exits_zero(capsys, fake_cli):
     code, out = _run(capsys, ["fake", "search", "two", "words", "--limit", "2"])
     assert code == 0
