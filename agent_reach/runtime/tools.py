@@ -151,6 +151,27 @@ def ffmpeg_path() -> Optional[str]:
     return resolve("ffmpeg")
 
 
+def bash_path() -> Optional[str]:
+    """Find Bash for scripts that receive native paths, skipping Windows' WSL launchers."""
+    if not _WIN:
+        return resolve("bash")
+
+    launchers = set()
+    if local := os.environ.get("LOCALAPPDATA"):
+        launchers.add(Path(local) / "Microsoft" / "WindowsApps")
+    if root := os.environ.get("SystemRoot"):
+        launchers.add(Path(root) / "System32")
+
+    for entry in os.get_exec_path():
+        directory = Path(entry.strip('"'))
+        if not directory.is_absolute() or directory in launchers:
+            continue
+        candidate = directory / "bash.exe"
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
 def present(name: str) -> bool:
     """Is the tool usable right now (ours or the system's)? Offline."""
     tool = TOOLS[name]
