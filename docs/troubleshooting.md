@@ -7,6 +7,31 @@ agent-reach doctor --text     # offline status of every channel
 agent-reach check <channel> --text   # live test of one channel
 ```
 
+## Try a search
+
+You can search GitHub for this repository without signing in.
+
+```bash
+agent-reach github search "repo:Panniantong/Agent-Reach" --limit 1 --backend github-api
+```
+
+Here’s the relevant part of the response.
+
+```json
+{
+  "ok": true,
+  "items": [{"title": "Panniantong/Agent-Reach", "url": "https://github.com/Panniantong/Agent-Reach"}],
+  "error": null
+}
+```
+
+Check `ok` before counting results. A GitHub search returns `"ok": true` with `"items": []` when nothing matches. A failed search also has an empty list, but `ok` is false. Follow `error.hint` and look up `error.code` in the table below.
+
+For other sites, check the action you need. For example, `agent-reach channels bilibili xiaohongshu` lists the commands for both sites.
+
+- Bilibili search can work while subtitles still need a login. The `read` action returns video details and stats. It doesn't include comments or danmaku.
+- Xiaohongshu's `comments` action returns loaded comments and replies. The limit applies to top-level comments (20 by default, up to 50 per call).
+
 ## Error codes
 
 Every failed command returns `ok: false` and an `error` with `code`, `message` and `hint`. The `hint` is usually the exact next step.

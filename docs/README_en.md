@@ -176,7 +176,9 @@ The agent does the rest. Along the way you may be asked to:
 
 About logins: some platforms reuse the logins already on your computer. Want a specific account instead, such as a secondary one? Just tell your agent. The agent never logs in for you and never asks for your password.
 
-> ⚠️ The PyPI package named `agent-reach` is NOT this project. Don't install it from PyPI; use the GitHub URL in install.md.
+> ⚠️ The PyPI package named `agent-reach` belongs to another project. Follow the [install guide](install.md) to install from the [latest GitHub release](https://github.com/Panniantong/Agent-Reach/releases/latest).
+
+To check that search works, [try a search for this repository](troubleshooting.md#try-a-search) and compare the result.
 
 ---
 

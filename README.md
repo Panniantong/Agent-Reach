@@ -176,7 +176,9 @@
 
 关于登录：部分平台会直接复用你电脑上已有的登录。想换成某个特定账号（比如小号），跟 Agent 说一声就行。Agent 从不替你登录，也不会要你的密码。
 
-> ⚠️ PyPI 上叫 `agent-reach` 的包不是本项目，请勿从 PyPI 安装，只用 install.md 里的 GitHub 地址。
+> ⚠️ PyPI 上叫 `agent-reach` 的包不是本项目。请按 [安装说明](docs/install.md) 从 [GitHub Release](https://github.com/Panniantong/Agent-Reach/releases/latest) 安装。
+
+装好后，可以[试着搜索这个仓库](docs/troubleshooting.md#try-a-search)，对照示例检查返回结果。
 
 ---
 
