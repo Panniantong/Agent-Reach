@@ -28,6 +28,8 @@ _TARGET_RE = re.compile(
     r"(?:/(?:issues|pull)/(\d+))?/?(?:[?#].*)?$"
 )
 _README_MAX_CHARS = 50_000
+_COMMENTS_PER_PAGE = 100
+_MAX_COMMENT_PAGES = 5
 
 _GH_READ_ONLY_ENV = {
     # gh 2.92 creates ~/.local/state/gh/device-id even for `--version` unless
@@ -92,6 +94,36 @@ def _api_get(path: str, timeout: float, accept: str = "application/vnd.github+js
         if exc.code == 403:
             raise ReachError(UPSTREAM_BROKEN, "GitHub API denied this request (HTTP 403); no rate-limit evidence") from None
         raise
+
+
+def _read_comments(get, owner: str, repo: str, number: int, total: int, timeout: float) -> tuple[list, int, bool]:
+    """Fetch the comments of an issue or PR, keeping the newest when there are too many.
+
+    Returns the comments in order, how many earlier ones were left out, and whether newer
+    comments may exist. At most ``_MAX_COMMENT_PAGES`` pages of ``_COMMENTS_PER_PAGE`` are
+    read; on a longer thread the latest reported pages are preferred. With body-only backends,
+    a full final page cannot confirm that the reported count is still current.
+    """
+    last_page = max(1, -(-int(total) // _COMMENTS_PER_PAGE))
+    first_page = max(1, last_page - _MAX_COMMENT_PAGES + 1)
+    # One page more than the count suggests, in case comments arrived since it was read.
+    budget = min(_MAX_COMMENT_PAGES, last_page - first_page + 2)
+    comments: list = []
+    may_have_more = False
+    for page in range(first_page, first_page + budget):
+        batch = json.loads(
+            get(
+                f"/repos/{owner}/{repo}/issues/{number}/comments?per_page={_COMMENTS_PER_PAGE}&page={page}",
+                timeout / budget,
+            )
+        )
+        comments.extend(batch)
+        if len(batch) < _COMMENTS_PER_PAGE:
+            break
+    else:
+        may_have_more = True
+    omitted = (first_page - 1) * _COMMENTS_PER_PAGE
+    return comments, omitted, may_have_more
 
 
 def _repo_item(repo: dict, readme: str | None = None) -> dict:
@@ -170,10 +202,20 @@ class GitHubChannel(Channel):
                 readme_text = None
             return [_repo_item(info, readme_text)]
         issue = json.loads(get(f"/repos/{owner}/{repo}/issues/{number}", timeout / 2))
-        comments = json.loads(get(f"/repos/{owner}/{repo}/issues/{number}/comments?per_page=50", timeout / 2))
+        comments, omitted, may_have_more = _read_comments(get, owner, repo, number, issue.get("comments") or 0, timeout / 2)
         parts = [issue.get("body") or ""]
+        if omitted:
+            parts.append(
+                f"\n[{omitted} earlier comments omitted; showing {len(comments)} "
+                f"of {issue.get('comments')} reported comments]"
+            )
+        if may_have_more:
+            parts.append("\n[Comment pagination ended on a full page; newer comments may exist.]")
         for c in comments:
-            parts.append(f"\n@{(c.get('user') or {}).get('login', '')}: {c.get('body') or ''}")
+            login = (c.get("user") or {}).get("login", "")
+            meta = ", ".join(x for x in (c.get("author_association"), c.get("created_at")) if x)
+            parts.append(f"\n@{login}{f' ({meta})' if meta else ''}: {c.get('body') or ''}")
+        pull = issue.get("pull_request") or {}
         return [
             make_item(
                 title=issue.get("title"),
@@ -183,10 +225,16 @@ class GitHubChannel(Channel):
                 text="\n".join(parts).strip(),
                 raw={
                     "state": issue.get("state"),
+                    "state_reason": issue.get("state_reason"),
+                    "closed_at": issue.get("closed_at"),
                     "labels": [lb.get("name") for lb in issue.get("labels", [])],
                     "comments": issue.get("comments"),
+                    "comments_shown": len(comments),
+                    "comments_truncated": bool(omitted or may_have_more),
+                    "comments_may_have_more": may_have_more,
                     "is_pull_request": "pull_request" in issue,
-                },
+                }
+                | ({"merged": bool(pull.get("merged_at")), "merged_at": pull.get("merged_at")} if pull else {}),
             )
         ]
 
