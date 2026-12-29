@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from agent_reach import __version__
+from agent_reach.utils.paths import home_dir
 from agent_reach.utils.process import utf8_subprocess_env, windows_hidden_kwargs
 
 from .result import BAD_INPUT, NEED_SETUP, TIMEOUT, ReachError, _clean
@@ -99,7 +100,7 @@ def run_cmd(
         stderr=subprocess.PIPE,
         stdin=subprocess.PIPE if input_data is not None else subprocess.DEVNULL,
         env=run_env,
-        cwd=cwd or os.path.expanduser("~"),
+        cwd=cwd or str(home_dir()),
         start_new_session=(sys.platform != "win32" and not supervised),
         **windows_hidden_kwargs(),
     )
