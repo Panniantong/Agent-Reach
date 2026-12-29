@@ -496,6 +496,22 @@ def test_browser_action_sets_up_unbound_browser_by_itself(fake_browser):
     assert browser.last_used() is not None
 
 
+def test_missing_opencli_is_reported_before_a_browser_is_downloaded_or_opened(fake_browser, monkeypatch):
+    from agent_reach.backends.opencli import opencli_call
+    from agent_reach.runtime import bridge, browser
+
+    fake_browser["running"] = False
+    monkeypatch.setattr(browser, "ensure_chrome", lambda: pytest.fail("prepared a browser that cannot be used"))
+    monkeypatch.setattr(bridge, "launch_spec", _raise("NEED_SETUP"))
+    first_query = lambda: opencli_call("reddit", ["search", "x"], timeout=5)  # noqa: E731
+    reopen = lambda: browser.ensure_running("dedicated")  # noqa: E731
+    for operation in (first_query, reopen, browser.setup):
+        with pytest.raises(ReachError) as info:
+            operation()
+        assert info.value.code == "NEED_SETUP"
+    assert fake_browser["launches"] == 0
+
+
 def test_browser_cold_start_does_not_count_against_timeout(fake_browser):
     from agent_reach.runtime import browser
 

@@ -587,8 +587,10 @@ def start(url: str = "about:blank") -> None:
 
 def ensure_running(context: Optional[str] = None) -> None:
     """Prepare/reopen the shared browser; repair one lost Bridge connection."""
+    from . import bridge
     from .clock import off_the_clock
     from .result import NEED_SETUP, UPSTREAM_BROKEN, ReachError
+    bridge.launch_spec()  # a query never installs OpenCLI, so do not download or open a browser without it
     if is_running():
         _require_owned()  # a visible login window is used as-is, never closed for a query
         own = dedicated_context()
@@ -859,8 +861,10 @@ def setup(*, retry_cloak: bool = False, headless: bool = True) -> dict:
     macOS/Linux: fully automatic. Windows: opens the Web Store page and waits for the user's click.
     Needs `opencli` installed (binding reads `opencli profile list`).
     """
+    from . import bridge
     from .clock import off_the_clock
 
+    bridge.launch_spec()
     with off_the_clock():
         if retry_cloak:
             ensure_chrome(retry_cloak=True)
