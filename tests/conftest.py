@@ -71,6 +71,23 @@ def bash_executable() -> str:
     pytest.fail("GNU Bash is required for shell-script tests")
 
 
+@pytest.fixture
+def requires_symlinks(tmp_path):
+    """Skip when this account cannot create symlinks (Windows without Developer Mode).
+
+    Skill placement then falls back to a copy, which has its own test.
+    """
+    probe_target = tmp_path / "symlink-probe-target"
+    probe_target.mkdir()
+    probe = tmp_path / "symlink-probe"
+    try:
+        probe.symlink_to(probe_target, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation not available")
+    probe.unlink()
+    probe_target.rmdir()
+
+
 @pytest.fixture(autouse=True)
 def isolated_home(tmp_path, monkeypatch):
     """Redirect every common home/config root before each test runs."""
