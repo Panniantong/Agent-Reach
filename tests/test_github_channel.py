@@ -82,6 +82,45 @@ def test_read_fetches_a_page_beyond_a_stale_comment_count():
     assert item["raw"]["comments_shown"] == 130
 
 
+def test_read_flags_possible_newer_comments_when_stale_count_fills_budget():
+    comments = [_comment(i) for i in range(501)]
+    get, calls = _fake_get(_issue(500), comments)
+
+    item = GitHubChannel._read(get, "https://github.com/o/r/issues/1", 10)[0]
+
+    assert len([c for c in calls if "/comments" in c]) == 5
+    assert item["raw"]["comments_shown"] == 500
+    assert item["raw"]["comments_truncated"] is True
+    assert item["raw"]["comments_may_have_more"] is True
+    assert "newer comments may exist" in item["text"]
+
+
+def test_read_is_cautious_when_exactly_five_pages_are_full():
+    comments = [_comment(i) for i in range(500)]
+    get, calls = _fake_get(_issue(500), comments)
+
+    item = GitHubChannel._read(get, "https://github.com/o/r/issues/1", 10)[0]
+
+    assert len([c for c in calls if "/comments" in c]) == 5
+    assert item["raw"]["comments_shown"] == 500
+    assert item["raw"]["comments_truncated"] is True
+    assert item["raw"]["comments_may_have_more"] is True
+    assert "newer comments may exist" in item["text"]
+    assert "earlier comments omitted" not in item["text"]
+
+
+def test_read_unfilled_last_page_confirms_no_newer_comments():
+    comments = [_comment(i) for i in range(499)]
+    get, _ = _fake_get(_issue(499), comments)
+
+    item = GitHubChannel._read(get, "https://github.com/o/r/issues/1", 10)[0]
+
+    assert item["raw"]["comments_shown"] == 499
+    assert item["raw"]["comments_truncated"] is False
+    assert item["raw"]["comments_may_have_more"] is False
+    assert "newer comments may exist" not in item["text"]
+
+
 def test_read_marks_each_comment_with_its_role_and_time():
     get, _ = _fake_get(_issue(1), [_comment(1)])
 
