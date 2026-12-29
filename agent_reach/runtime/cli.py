@@ -121,6 +121,8 @@ def _emit(payload: dict) -> int:
             meta = payload.get("meta")
             payload["meta"] = {**(meta if isinstance(meta, dict) else {}), "cloud_hint": cloud}
     output = json.dumps(payload, ensure_ascii=False)
+    # Keep one record for splitlines() readers without escaping all non-ASCII text.
+    output = output.replace("\u0085", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     try:
         output.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
     except UnicodeEncodeError:
