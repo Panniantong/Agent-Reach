@@ -79,6 +79,8 @@ def find() -> List[Dict[str, str]]:
 def _drop_pipx_shims(venv: Path) -> None:
     """Remove `agent-reach` launchers that still point into the old pipx venv."""
     dirs = {os.environ.get("PIPX_BIN_DIR", ""), str(home_dir() / ".local" / "bin")}
+    # Install-time PIPX_BIN_DIR may not be set in the shell running setup.
+    dirs.update(os.environ.get("PATH", "").split(os.pathsep))
     for d in filter(None, dirs):
         shim = Path(d) / ("agent-reach.exe" if _WIN else "agent-reach")
         try:
