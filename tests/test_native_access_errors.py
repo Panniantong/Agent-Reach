@@ -66,6 +66,23 @@ def test_youtube_bot_challenge_does_not_instruct_a_login(monkeypatch):
     assert exc.value.code == "PLATFORM_BLOCKED"
 
 
+@pytest.mark.parametrize("message", [
+    "ERROR: [youtube] aaaaaaaaaaa: This video is unavailable",
+    "ERROR: [youtube] aaaaaaaaaaa: This live stream recording is not available.",
+])
+def test_youtube_missing_video_does_not_pause_other_videos(monkeypatch, message):
+    def ytdlp(argv, **kwargs):
+        if "aaaaaaaaaaa" in argv[-1]:
+            raise CommandFailed("UPSTREAM_BROKEN", f"yt-dlp exited 1: {message}", stderr=message)
+        return json.dumps({"id": "jNQXAC9IVRw", "title": "Me at the zoo"})
+    monkeypatch.setattr(youtube, "run_cmd", ytdlp)
+    channel = youtube.YouTubeChannel()
+    missing = run_action(channel, "read", {"target": "aaaaaaaaaaa"})
+    other = run_action(channel, "read", {"target": "jNQXAC9IVRw"})
+    assert missing["error"]["code"] == "NOT_FOUND"
+    assert other["ok"], other["error"]
+
+
 def test_bilibili_subtitles_without_login_ask_for_login(monkeypatch, tmp_path):
     from agent_reach.channels import bilibili
     from agent_reach.runtime import sessions

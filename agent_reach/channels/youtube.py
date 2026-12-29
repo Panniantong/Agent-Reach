@@ -66,7 +66,8 @@ def _run_ytdlp(args: list, timeout: float, cwd=None) -> str:
         return run_cmd(_ytdlp_argv(*args), timeout=timeout, cwd=cwd, label="yt-dlp")
     except CommandFailed as exc:
         err = exc.stderr.lower()
-        if any(s in err for s in ("video unavailable", "private video", "has been removed", "does not exist")):
+        if any(s in err for s in ("video unavailable", "video is unavailable", "private video", "has been removed",
+                                  "does not exist", "live stream recording is not available")):
             raise ReachError(NOT_FOUND, exc.message) from None
         if "sign in to confirm" in err or "not a bot" in err:
             raise ReachError(
