@@ -637,7 +637,7 @@ def test_uninstall_closes_the_browser_instead_of_refusing(env):
 
 
 def test_skill_lists_every_channel_and_has_no_placeholders(env):
-    for lang in ("zh", "en"):
+    for lang in ("zh", "en", "id"):
         text = manage.render_skill(lang)
         assert "{{" not in text
         for ch in env["chans"]:
@@ -908,3 +908,38 @@ def test_update_reports_failed_new_copy_before_removing_old_install(
     assert "installed" in report["error"]["message"]
     assert "setup" in report["error"]["hint"] or "sync-only" in report["error"]["hint"]
     assert not any("uninstall" in cmd for cmd in calls), "keep the old copy until new setup succeeds"
+
+
+def test_skill_lang_first_recognised_setting_wins(monkeypatch):
+    for var in ("AGENT_REACH_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(var, raising=False)
+    assert manage._skill_lang() == "zh"
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    assert manage._skill_lang() == "en"
+    monkeypatch.setenv("AGENT_REACH_LANG", "id_ID")
+    assert manage._skill_lang() == "id"
+    monkeypatch.setenv("AGENT_REACH_LANG", "zh")
+    assert manage._skill_lang() == "zh", "explicit zh is not overridden by an English LANG"
+
+
+def test_indonesian_skill_references_report_and_help(env, monkeypatch):
+    monkeypatch.setenv("AGENT_REACH_LANG", "id")
+    text = manage.render_skill()
+    assert "{{" not in text
+    assert "| channel | tingkat | aksi | login |" in text
+    assert "Garis merah" in text
+    manage.place_skill()
+    real = home_dir() / ".agents" / "skills" / "agent-reach"
+    assert "Garis merah" in (real / "SKILL.md").read_text(encoding="utf-8")
+    for name in ("capabilities.md", "maintenance.md", "sessions.md"):
+        body = (real / "references" / name).read_text(encoding="utf-8")
+        assert not re.search(r"[一-鿿]", body), name
+    from agent_reach.runtime import cli, onboarding
+
+    assert "Untuk pengguna:" in cli._help_text()
+    summary = onboarding.capability_summary([], [], "id")
+    assert "Pakai pencarian dan pembacaan publik" in summary["message"]
+    report = onboarding.installation_report(
+        {"version": "0", "default_channels": [],
+         "capability_summary": {"channels": []}}, "id")
+    assert "| Platform | Bisa dicari tanpa masuk |" in report

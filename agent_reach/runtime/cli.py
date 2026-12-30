@@ -72,6 +72,37 @@ For the user:
 """
 
 
+HELP_ID = """agent-reach — akses internet untuk agen AI (semua keluaran JSON)
+
+Untuk agen:
+  agent-reach channels [channel...]       daftar channel, aksi, parameter (atau yang disebut saja)
+  agent-reach <channel> <action> [args]   mis. agent-reach bilibili search python
+  agent-reach read <url>                  baca tautan dengan channel yang cocok
+  Cari/baca mencoba jalur web publik yang dinyatakan dulu; --backend memilih alat situs
+  --backend public-web                  akses publik saja; tanpa cadangan browser
+
+Untuk pengguna:
+  agent-reach setup [--text]              pasang bawaan dan skill; --text menampilkan tabel kemampuan
+  agent-reach add <channel>               pasang dependensi channel dan siapkan browsernya
+  agent-reach remove <channel>            hapus channel (termasuk bawaan) dan yang hanya dipakainya
+  agent-reach login|logout <channel>      masuk (pengguna yang melakukannya) / lupakan loginnya
+  agent-reach browser setup|status|stop   browser bersama headless; login membuka jendela
+  agent-reach browser profiles|use ID     pilih sumber login lokal yang sudah ada
+  agent-reach skill [link|unlink <dir>]   di mana skill agen berada; tautkan untuk AI lain, atau putuskan selamanya
+  agent-reach doctor [--text]             status tiap channel dan versi alat terpasang (tanpa jaringan)
+  agent-reach check [channel] [--text]    uji langsung channel; --search hanya menguji pencarian/lowongan
+  agent-reach update [--check]            tingkatkan Agent Reach, alat tiap channel yang ditambah, dan skill
+  agent-reach configure <key> [value]     groq-key | openai-key | proxy | github-token | browser-port
+  agent-reach uninstall [--dry-run]       hapus semua yang dipasang Agent Reach
+"""
+
+
+def _help_text() -> str:
+    """CLI help in the selected language (same selection as the skill)."""
+    from .manage import _skill_lang
+
+    return HELP_ID if _skill_lang() == "id" else HELP
+
 def unified_channels() -> List[Channel]:
     """Channels exposed on the command line."""
     return get_all_channels()
@@ -577,7 +608,7 @@ def main(argv: Sequence[str]) -> int:
     global _SHOW_NOTICE
 
     if not argv or argv[0] in ("help", "-h", "--help"):
-        sys.stdout.write(HELP)
+        sys.stdout.write(_help_text())
         return 0
     from . import tools
 
@@ -586,7 +617,7 @@ def main(argv: Sequence[str]) -> int:
     _apply_saved_proxy()
     head, rest = argv[0], argv[1:]
     if head in _COMMANDS and _asks_help(rest):
-        sys.stdout.write(HELP)
+        sys.stdout.write(_help_text())
         return 0
     if head == "channels":
         return _cmd_channels(rest)

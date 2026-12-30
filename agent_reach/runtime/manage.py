@@ -258,7 +258,7 @@ def doctor() -> dict:
     from .onboarding import capability_summary
 
     return {"version": __version__, "channels": channels, "tools": tools.recorded(),
-            "capability_summary": capability_summary(registered, channels)}
+            "capability_summary": capability_summary(registered, channels, _skill_lang())}
 
 
 # ── add / remove ──
@@ -303,7 +303,7 @@ def add(name: str, *, allow_upgrade: bool = False) -> dict:
 
     current = {"channel": name, **channel_status(ch, state.load())}
     return {"channel": name, "added": True, "tools": installed, "next": _next_step(ch),
-            "capability_summary": capability_summary([ch], [current])}
+            "capability_summary": capability_summary([ch], [current], _skill_lang())}
 
 
 def _needed_tools(data: dict) -> set:
@@ -418,10 +418,18 @@ def skill_dir() -> Path:
 
 
 def _skill_lang() -> str:
+    """Skill/report language: the first recognised setting wins.
+
+    AGENT_REACH_LANG outranks the locale variables, so an explicit
+    AGENT_REACH_LANG=zh is not overridden by an English LANG (and the
+    same for id/en). Unrecognised values fall through to the next
+    variable; Chinese stays the default, as before.
+    """
     for var in ("AGENT_REACH_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
         v = os.environ.get(var, "").strip().lower()
-        if v.startswith("en"):
-            return "en"
+        for lang in ("en", "id", "zh"):
+            if v == lang or v.startswith((lang + "_", lang + "-", lang + ".")):
+                return lang
     return "zh"
 
 
@@ -429,13 +437,18 @@ def render_skill(lang: Optional[str] = None) -> str:
     from importlib.resources import files
 
     lang = lang or _skill_lang()
-    template = files("agent_reach").joinpath("skill").joinpath("SKILL_en.md" if lang == "en" else "SKILL.md").read_text("utf-8")
+    template_name = {"en": "SKILL_en.md", "id": "SKILL_id.md"}.get(lang, "SKILL.md")
+    template = files("agent_reach").joinpath("skill").joinpath(template_name).read_text("utf-8")
     labels = {"default": "default", "optional": "optional", "experimental": "experimental"}
-    rows = ["| channel | level | actions | login |", "|---|---|---|---|"]
+    header = "| channel | tingkat | aksi | login |" if lang == "id" else "| channel | level | actions | login |"
+    rows = [header, "|---|---|---|---|"]
     for ch in _channels():
         login = f"`agent-reach login {ch.name}`" if _has_login(ch) else "-"
         if ch.name == "reddit":
-            login = "浏览器路径按需" if lang == "zh" else "Browser path only, if required"
+            login = {
+                "zh": "浏览器路径按需",
+                "id": "Jalur browser saja, bila diperlukan",
+            }.get(lang, "Browser path only, if required")
         rows.append(f"| {ch.name} | {labels[ch.level]} | {', '.join(a.name for a in ch.actions)} | {login} |")
     return template.replace("{{CHANNEL_TABLE}}", "\n".join(rows)).replace("{{VERSION}}", __version__)
 
@@ -494,7 +507,13 @@ def _write_copy(target: Path, text: str) -> None:
     references = target / "references"
     ensure_no_symlink_path(references, "skill references")
     references.mkdir(exist_ok=True)
-    for source in files("agent_reach").joinpath("skill").joinpath("references").iterdir():
+    # References ship per language under references/<lang>/; languages
+    # without a folder keep the original top-level (Chinese) copies, so
+    # adding references/en/ or references/id/ needs no code change here.
+    references_root = files("agent_reach").joinpath("skill").joinpath("references")
+    localised = references_root.joinpath(_skill_lang())
+    sources = localised.iterdir() if localised.is_dir() else references_root.iterdir()
+    for source in sources:
         if source.is_file() and source.name.endswith(".md"):
             atomic_write_private_text(references / source.name, source.read_text("utf-8"))
             written.append(str(references / source.name))
@@ -742,20 +761,23 @@ def setup() -> dict:
         "optional_channels": optional,
         "logins": [{"channel": c.name, "command": f"agent-reach login {c.name}",
                     "when": "only_if_required"} for c in defaults if _has_login(c)],
-        "capability_summary": capability_summary(registered, current),
+        "capability_summary": capability_summary(registered, current, _skill_lang()),
         "migration": migration,
         "old_copies": old_copies,
     }
     from agent_reach.utils.paths import PrivatePathError, atomic_write_private_text
 
-    markdown = installation_report(result)
+    markdown = installation_report(result, _skill_lang())
     report = {"markdown": markdown, "path": None}
     try:
         state.remember_path(state.root() / "installation-report.md", "installation receipt")
         report["path"] = str(atomic_write_private_text(state.root() / "installation-report.md", markdown))
     except (OSError, PrivatePathError):
         # The receipt remains in stdout even if its local copy cannot be saved.
-        report["write_error"] = "安装报告未能保存；完整表格仍在 installation_report.markdown。"
+        report["write_error"] = (
+            "Laporan pemasangan gagal disimpan; tabel lengkapnya tetap ada di installation_report.markdown."
+            if _skill_lang() == "id" else
+            "安装报告未能保存；完整表格仍在 installation_report.markdown。")
     result["installation_report"] = report
     if migration:
         state.mutate(lambda saved: saved.__setitem__("migration_reported", True))
