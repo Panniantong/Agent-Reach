@@ -642,6 +642,23 @@ class TestDownloadAudioSafety:
         max_size_index = captured["cmd"].index("--max-filesize")
         assert captured["cmd"][max_size_index + 1] == str(tr.MAX_SOURCE_BYTES)
 
+    def test_keeps_the_source_audio_codec(self, monkeypatch, tmp_path):
+        """compress_audio re-encodes anyway; converting to m4a first is wasted work."""
+        monkeypatch.setattr(tr, "_require", lambda binary: None)
+        captured = {}
+
+        def fake_run(cmd, timeout=600):
+            captured["cmd"] = cmd
+            (tmp_path / "source.opus").write_bytes(b"audio")
+
+        monkeypatch.setattr(tr, "_run", fake_run)
+
+        audio = tr.download_audio("https://youtu.be/abc123", tmp_path)
+
+        assert audio == tmp_path / "source.opus"
+        assert "-x" in captured["cmd"]
+        assert "--audio-format" not in captured["cmd"]
+
     def test_preserves_bare_public_urls_supported_by_yt_dlp(self, monkeypatch, tmp_path):
         monkeypatch.setattr(tr, "_require", lambda binary: None)
         captured = {}
