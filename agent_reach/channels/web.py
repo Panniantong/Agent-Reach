@@ -287,6 +287,9 @@ class WebChannel(Channel):
                 # Jina Reader's own limit, not the site's or Exa's: pause only
                 # this backend and let `read` fall back to the next reader.
                 raise ReachError(UPSTREAM_BROKEN, "Jina Reader rate limit (HTTP 429)") from None
+            if exc.code == 422 and b"could not be resolved" in exc.read(2048):
+                # The link is wrong, not the reader: pausing it would block other sites.
+                raise ReachError(NOT_FOUND, "the site's domain could not be resolved") from None
             raise
         status = _jina_target_status(body)
         if status in (404, 410):

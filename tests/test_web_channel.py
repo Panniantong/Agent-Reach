@@ -390,3 +390,31 @@ def test_read_action_ignores_status_warnings_inside_page_content():
     with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))):
         out = run_action(WebChannel(), "read", {"target": "https://example.com/post"})
     assert out["ok"] is True
+
+
+def _jina_422(message: bytes):
+    import io
+    import urllib.error
+
+    return urllib.error.HTTPError("https://r.jina.ai/", 422, "Unprocessable Entity", {}, io.BytesIO(message))
+
+
+def test_unresolvable_domain_is_not_found_and_does_not_pause_other_reads():
+    error = _jina_422(b"SubmittedDataMalformedError: Domain 'no-such-site.example' could not be resolved\n")
+    with patch("urllib.request.urlopen", side_effect=error), patch(
+        "agent_reach.channels.web.http_request", side_effect=AssertionError("no other reader can resolve it")
+    ):
+        out = run_action(WebChannel(), "read", {"target": "https://no-such-site.example/"})
+    assert out["error"]["code"] == NOT_FOUND
+
+    with patch("urllib.request.urlopen", return_value=_resp(b"Title: Example\n\nMarkdown Content:\nhello\n")):
+        out = run_action(WebChannel(), "read", {"target": "https://example.com/"})
+    assert out["ok"] is True and out["backend"] == "jina"
+
+
+def test_other_jina_422_answers_still_fall_back_to_exa():
+    with patch("urllib.request.urlopen", side_effect=_jina_422(b"AssertionFailureError: Failed to goto")), patch(
+        "agent_reach.channels.web._exa_call", return_value="page text"
+    ):
+        out = run_action(WebChannel(), "read", {"target": "https://example.com/"})
+    assert out["ok"] is True and out["backend"] == "exa"
