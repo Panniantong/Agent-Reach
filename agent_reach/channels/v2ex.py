@@ -147,11 +147,18 @@ _TOPIC_URL_RE = re.compile(r"^(?:https?://)?(?:www\.)?v2ex\.com/t/(\d+)")
 def _parse_topic_id(target: str) -> int:
     """Accept a topic id or a https://www.v2ex.com/t/<id> link."""
     t = str(target).strip()
-    if t.isdigit():
-        return int(t)
-    match = _TOPIC_URL_RE.match(t)
-    if match:
-        return int(match.group(1))
+    digits = t if t.isdigit() else None
+    if digits is None:
+        match = _TOPIC_URL_RE.match(t)
+        digits = match.group(1) if match else None
+    if digits is not None:
+        try:
+            return int(digits)
+        except ValueError:
+            # isdigit() accepts characters int() rejects (e.g. superscripts),
+            # and int() refuses absurdly long digit strings. Both are bad
+            # input, not an upstream failure.
+            pass
     raise ReachError(BAD_INPUT, "target must be a V2EX topic link (https://www.v2ex.com/t/<id>) or id")
 
 
