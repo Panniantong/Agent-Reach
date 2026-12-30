@@ -39,14 +39,21 @@ class OpenCLISiteChannel(Channel):
         )
         try:
             items = opencli_items(opencli_call(self.site, list(args), timeout=timeout, login_hint=hint))
-            if not items and empty_is_error:
-                raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
+            if not items:
+                if self._logged_out():
+                    raise ReachError(NEED_LOGIN, f"Not logged in to {self.login_hint}", hint=hint)
+                if empty_is_error:
+                    raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
         except ReachError as err:
             if err.code == UPSTREAM_BROKEN and self._logged_out():
                 raise ReachError(NEED_LOGIN, f"Not logged in to {self.login_hint}", hint=hint) from None
             raise
         if not items:
-            raise ReachError(NOT_FOUND, "nothing found")
+            raise ReachError(
+                NOT_FOUND,
+                "No matching items found",
+                hint="No results matched this query; try broader or simpler keywords.",
+            )
         return items
 
     def _logged_out(self) -> bool:

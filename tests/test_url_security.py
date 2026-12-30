@@ -8,6 +8,7 @@ from agent_reach.channels.github import GitHubChannel
 from agent_reach.channels.instagram import InstagramChannel
 from agent_reach.channels.linkedin import LinkedInChannel
 from agent_reach.channels.reddit import RedditChannel
+from agent_reach.channels.shuiyuan import ShuiyuanChannel
 from agent_reach.channels.twitter import TwitterChannel
 from agent_reach.channels.v2ex import V2EXChannel
 from agent_reach.channels.xiaohongshu import XiaoHongShuChannel
@@ -27,6 +28,7 @@ from agent_reach.utils.url import host_matches
         (BilibiliChannel(), "https://www.bilibili.com/video/BV1"),
         (BilibiliChannel(), "https://b23.tv/abc"),
         (XueqiuChannel(), "https://stock.xueqiu.com/v5/stock/quote"),
+        (ShuiyuanChannel(), "https://shuiyuan.sjtu.edu.cn/t/topic/1"),
     ],
 )
 def test_credential_channels_accept_exact_hosts_and_subdomains(channel, valid_url):
@@ -47,6 +49,8 @@ def test_credential_channels_accept_exact_hosts_and_subdomains(channel, valid_ur
         (BilibiliChannel(), "https://b23.tv@evil.test/abc"),
         (XueqiuChannel(), "https://xueqiu.com.evil.test/S/SH600519"),
         (XueqiuChannel(), "https://xueqiu.com@evil.test/S/SH600519"),
+        (ShuiyuanChannel(), "https://shuiyuan.sjtu.edu.cn.evil.test/t/topic/1"),
+        (ShuiyuanChannel(), "https://shuiyuan.sjtu.edu.cn@evil.test/t/topic/1"),
     ],
 )
 def test_credential_channels_reject_lookalikes_and_userinfo(channel, malicious_url):

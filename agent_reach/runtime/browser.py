@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Callable, Iterator, List, Optional
+from typing import Callable, Iterator, List, Optional, Sequence
 
 from agent_reach.utils.paths import (
     PrivatePathError,
@@ -178,8 +178,13 @@ _ACTIVITY = """(() => {
 })()"""
 
 
-def observe_activity() -> None:
-    """Poll trusted human input and remember origins for later site-only logout."""
+def observe_activity(*, poll_input: bool = True) -> None:
+    """Remember visited origins and (when interactive) poll trusted human input.
+
+    In headless mode there is no human pointer/keyboard input; skipping the
+    page-level ``Runtime.evaluate`` avoids periodic CDP debugger contention
+    with OpenCLI's extension.
+    """
     from . import cdp
     origins = set(_load_state().get("visited_origins", []))
     before = set(origins)
@@ -189,6 +194,8 @@ def observe_activity() -> None:
         parsed = urllib.parse.urlsplit(target.get("url", ""))
         if parsed.scheme in {"http", "https"} and parsed.netloc:
             origins.add(f"{parsed.scheme}://{parsed.netloc}")
+        if not poll_input:
+            continue
         result = cdp.call("Runtime.evaluate", {"expression": _ACTIVITY, "returnByValue": True},
                           target_id=target.get("id")) or {}
         value = result.get("result", {}).get("value")
@@ -382,6 +389,7 @@ def chrome_argv(exe: str, url: str, *, pipe: bool, headless: bool = True) -> Lis
         f"--user-data-dir={profile_dir()}",
         "--no-first-run",
         "--no-default-browser-check",
+        "--disable-features=DIPS",
     ]
     if headless:
         argv += ["--headless=new"]
@@ -681,17 +689,68 @@ def _require_owned() -> None:
                  f"`agent-reach configure browser-port <port>` (current {CDP_PORT}).")
 
 
+_MULTI_PART_TLDS = frozenset({
+    "co.uk", "org.uk", "ac.uk", "gov.uk",
+    "com.cn", "net.cn", "org.cn", "edu.cn", "gov.cn",
+    "com.hk", "com.sg", "com.tw", "com.au", "co.jp", "co.kr",
+})
+
+
+def _site_group(domain: str) -> str:
+    """Coarse site key (registrable-domain approximation) for silent-wipe detection."""
+    host = domain.lstrip(".").lower()
+    parts = [p for p in host.split(".") if p]
+    if len(parts) <= 2:
+        return host
+    if ".".join(parts[-2:]) in _MULTI_PART_TLDS and len(parts) >= 3:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def _load_saved_cookies() -> List[dict]:
+    try:
+        text = read_small_text_no_follow(browser_root() / "session.json", max_bytes=2 * 1024 * 1024)
+        rows = json.loads(text or "{}").get("cookies", [])
+    except (OSError, ValueError, PrivatePathError):
+        return []
+    return [row for row in rows if isinstance(row, dict) and row.get("name") and row.get("domain")]
+
+
+def _cookie_unexpired(cookie: dict, now: float) -> bool:
+    exp = cookie.get("expires", -1)
+    return isinstance(exp, (int, float)) and (exp <= 0 or exp > now)
+
+
 def save_session() -> None:
     """Serialize snapshot reads/writes with logout so an old snapshot cannot revive it."""
     with _locked(browser_root() / "session.lock", wait=5.0):
         _save_session_unlocked()
 
 
-def _save_session_unlocked() -> None:
+def _save_session_unlocked(*, allow_drop_domains: Sequence[str] = ()) -> None:
     from . import cdp
     result = cdp.call("Storage.getCookies")
-    if result is not None:
-        atomic_write_private_text(browser_root() / "session.json", json.dumps(result))
+    if result is None:
+        return
+    live_raw = result.get("cookies")
+    if not isinstance(live_raw, list):
+        return
+    live_cookies = [c for c in live_raw if isinstance(c, dict) and c.get("name") and c.get("domain")]
+    old_cookies = _load_saved_cookies()
+    if not live_cookies and old_cookies and not allow_drop_domains:
+        # Guard against transient empty CDP replies wiping a populated snapshot.
+        return
+    now = time.time()
+    live_groups = {_site_group(str(c["domain"])) for c in live_cookies}
+    dropped = list(allow_drop_domains)
+    preserved = [
+        c for c in old_cookies
+        if _cookie_unexpired(c, now)
+        and _site_group(str(c["domain"])) not in live_groups
+        and not any(cdp.domain_matches(str(c["domain"]), d) for d in dropped)
+    ]
+    payload = {**result, "cookies": live_cookies + preserved} if preserved else result
+    atomic_write_private_text(browser_root() / "session.json", json.dumps(payload))
 
 
 def restore_session() -> None:
@@ -771,7 +830,7 @@ def _clear_running_site(domains: List[str]) -> int:
         if cdp.call("Storage.clearDataForOrigin", {"origin": origin,
                     "storageTypes": "all"}, page=True) is None:
             raise ReachError(UPSTREAM_BROKEN, "Could not clear this site's browser storage; channel retained")
-    _save_session_unlocked()
+    _save_session_unlocked(allow_drop_domains=domains)
     after = cdp.call("Storage.getCookies")
     if after is None or any(any(cdp.domain_matches(c.get("domain", ""), d) for d in domains) for c in after.get("cookies", [])):
         raise ReachError(UPSTREAM_BROKEN, "Site login cleanup could not be verified; channel retained")

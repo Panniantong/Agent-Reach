@@ -2,20 +2,53 @@
 """Twitter/X — OpenCLI in the Agent Reach browser (experimental)."""
 
 from agent_reach.backends.opencli import opencli_call, opencli_items
-from agent_reach.runtime.result import UPSTREAM_BROKEN, ReachError
+from agent_reach.runtime.result import NEED_LOGIN, NOT_FOUND, UPSTREAM_BROKEN, ReachError
 from agent_reach.utils.url import host_matches
 
 from .base import Action, Channel, Param
 
 _TWITTER_LOGIN_HINT = (
-    "Ask the user to log in to x.com in the Agent Reach dedicated browser. Never log in on their behalf."
+    "Run `agent-reach login twitter` and ask the user to log in to x.com in the Agent Reach browser window. "
+    "Never log in on their behalf."
 )
+_TWITTER_DOMAINS = ("x.com", "twitter.com")
 
 
-def _x(args, timeout: float) -> list:
-    items = opencli_items(opencli_call("twitter", list(args), timeout=timeout, login_hint=_TWITTER_LOGIN_HINT))
+def _twitter_logged_out() -> bool:
+    """True only when the dedicated browser's cookies were read and lack X login cookies."""
+    from agent_reach.runtime import browser, cdp
+
+    if not browser.is_running():
+        return False
+    jar = cdp.call("Storage.getCookies")
+    if jar is None:
+        return False
+    names = {
+        c.get("name")
+        for c in jar.get("cookies", [])
+        if any(cdp.domain_matches(c.get("domain", ""), d) for d in _TWITTER_DOMAINS)
+    }
+    return "auth_token" not in names and "ct0" not in names
+
+
+def _x(args, timeout: float, *, empty_is_error: bool = True) -> list:
+    try:
+        items = opencli_items(opencli_call("twitter", list(args), timeout=timeout, login_hint=_TWITTER_LOGIN_HINT))
+        if not items:
+            if _twitter_logged_out():
+                raise ReachError(NEED_LOGIN, "Not logged in to x.com", hint=_TWITTER_LOGIN_HINT)
+            if empty_is_error:
+                raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
+    except ReachError as err:
+        if err.code == UPSTREAM_BROKEN and _twitter_logged_out():
+            raise ReachError(NEED_LOGIN, "Not logged in to x.com", hint=_TWITTER_LOGIN_HINT) from None
+        raise
     if not items:
-        raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
+        raise ReachError(
+            NOT_FOUND,
+            "No matching tweets found",
+            hint="No tweets matched this query; try broader or simpler keywords.",
+        )
     return items
 
 
@@ -77,7 +110,7 @@ class TwitterChannel(Channel):
     # ── unified entry backends ──
 
     def _opencli_search(self, *, query: str, limit: int, timeout: float) -> list:
-        return _x(["search", query, "--limit", str(limit)], timeout)[:limit]
+        return _x(["search", query, "--limit", str(limit)], timeout, empty_is_error=False)[:limit]
 
 
     def _opencli_profile(self, *, username: str, timeout: float) -> list:

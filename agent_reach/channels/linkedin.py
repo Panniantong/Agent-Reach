@@ -31,7 +31,9 @@ class LinkedInChannel(OpenCLISiteChannel):
         args = ["search", query, "--limit", str(limit)]
         if location:
             args += ["--location", location]
-        return self._opencli(args, timeout)[:limit]
+        # A valid zero-hit job query should report NOT_FOUND (or NEED_LOGIN if
+        # logged out), not falsely trip a 120s UPSTREAM_BROKEN circuit breaker.
+        return self._opencli(args, timeout, empty_is_error=False)[:limit]
 
     def _read(self, *, target, timeout):
         if not host_matches(str(target), "linkedin.com"):
