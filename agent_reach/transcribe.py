@@ -256,9 +256,7 @@ def download_audio(url: str, out_dir: Path) -> Path:
         [
             sys.executable, "-m", "yt_dlp",
             *ytdlp_tls_args(),
-            "-x",
-            "--audio-format",
-            "m4a",
+            "-x",  # keep the source codec: compress_audio re-encodes it anyway
             "--audio-quality",
             "0",
             "--no-playlist",
