@@ -763,3 +763,28 @@ def test_help_does_not_hide_unknown_names(capsys, fake_cli, argv):
     code, out = _run(capsys, argv)
     assert code == 1
     assert out["error"]["code"] == "BAD_INPUT" and "bogus" in out["error"]["message"]
+
+
+def test_unix_to_iso_rejects_out_of_range_timestamps():
+    from agent_reach.runtime.result import unix_to_iso
+
+    assert unix_to_iso(1700000000) == "2023-11-14T22:13:20Z"
+    # A millisecond timestamp, values past year 9999 and non-finite
+    # inputs have no ISO date; they must not raise.
+    for value in (0, -1, None, "x", 1700000000000, 99999999999999,
+                  float("inf"), float("-inf"), float("nan")):
+        assert unix_to_iso(value) is None
+
+
+def test_clock_resume_without_pause_does_not_break_next_pause():
+    from agent_reach.runtime.clock import Clock
+
+    clock = Clock(10)
+    clock.resume()
+    clock.pause()
+    assert clock.paused()
+    clock.resume()
+    assert not clock.paused()
+    clock.resume()
+    clock.pause()
+    assert clock.paused()

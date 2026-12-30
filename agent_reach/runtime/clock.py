@@ -33,6 +33,8 @@ class Clock:
 
     def resume(self) -> None:
         with self._lock:
+            if self._depth == 0:
+                return
             self._depth -= 1
             if self._depth == 0 and self._paused_at is not None:
                 self._deadline += time.monotonic() - self._paused_at

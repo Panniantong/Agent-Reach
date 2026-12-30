@@ -106,11 +106,15 @@ def unix_to_iso(value: Any) -> Optional[str]:
     """Convert a unix timestamp to ISO 8601 UTC, or None."""
     try:
         seconds = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if seconds <= 0:
         return None
-    return _dt.datetime.fromtimestamp(seconds, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        return _dt.datetime.fromtimestamp(seconds, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError):
+        # Out of range (e.g. a millisecond timestamp): no date, not a crash.
+        return None
 
 
 def envelope(
