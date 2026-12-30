@@ -49,3 +49,27 @@ def test_read_reports_a_missing_note_for_an_empty_envelope(monkeypatch):
 
     assert not result["ok"]
     assert result["error"]["code"] == "NOT_FOUND"
+
+
+def test_link_without_token_is_bad_input_and_does_not_pause_the_next_read(monkeypatch):
+    from agent_reach.runtime import browser, browser_binding, dispatch, run
+
+    hint = "Pass a full Xiaohongshu note URL with xsec_token from search results or user/profile context."
+
+    def fake_opencli(argv, **kwargs):
+        if "xsec_token" in argv[3]:
+            return '[{"title": "note", "content": "text"}]'
+        raise run.CommandFailed("UPSTREAM_BROKEN", "opencli exited 2", stdout=(
+            "ok: false\nerror:\n  code: ARGUMENT\n"
+            f"  message: xiaohongshu note now requires a full signed URL\n  help: {hint}\n"))
+
+    monkeypatch.setattr(browser_binding, "environment", lambda site: {})
+    monkeypatch.setattr(browser, "save_session", lambda: None)
+    monkeypatch.setattr(run, "run_cmd", fake_opencli)
+    monkeypatch.setattr(dispatch, "_channel_added", lambda ch: True)
+
+    note = "https://www.xiaohongshu.com/explore/abc123"
+    bad = dispatch.run_action(XiaoHongShuChannel(), "read", {"target": note})
+    assert bad["error"]["code"] == "BAD_INPUT" and bad["error"]["hint"] == hint
+    good = dispatch.run_action(XiaoHongShuChannel(), "read", {"target": note + "?xsec_token=t"})
+    assert good["ok"] and good["backend"] == "opencli"
