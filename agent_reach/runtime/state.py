@@ -57,10 +57,12 @@ def load() -> dict:
     if not isinstance(data, dict):
         data = {}
     data.setdefault("version", STATE_VERSION)
-    for key in ("channels", "tools", "checks", "skill"):
-        data.setdefault(key, {})
-    data["skill"].setdefault("links", [])
-    data["skill"].setdefault("unlinked", [])
+    for key in ("channels", "tools", "checks", "skill", "owned_paths"):
+        if not isinstance(data.get(key), dict):
+            data[key] = {}
+    for key in ("links", "unlinked"):
+        if not isinstance(data["skill"].get(key), list):
+            data["skill"][key] = []
     if not isinstance(data.get("removed_defaults"), list):
         data["removed_defaults"] = []
     return data
