@@ -798,6 +798,24 @@ class TestMediaGenerationBudget:
         duration_index = captured["cmd"].index("-t")
         assert captured["cmd"][duration_index + 1] == str(tr.MAX_AUDIO_SECONDS)
 
+    def test_chunk_generation_copies_the_compressed_audio(
+        self, monkeypatch, tmp_path, chunk_file
+    ):
+        captured = {}
+
+        def fake_run(cmd, timeout=600):
+            captured["cmd"] = cmd
+            (tmp_path / "chunk_000.m4a").write_bytes(b"chunk")
+
+        monkeypatch.setattr(tr, "_require", lambda _binary: None)
+        monkeypatch.setattr(tr, "_run", fake_run)
+
+        tr.chunk_audio(chunk_file, tmp_path)
+
+        codec_index = captured["cmd"].index("-c")
+        assert captured["cmd"][codec_index + 1] == "copy"
+        assert "-b:a" not in captured["cmd"]
+
     def test_chunk_generation_rejects_segment_size_that_can_exceed_budget(
         self, monkeypatch, tmp_path, chunk_file
     ):
