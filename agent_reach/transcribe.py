@@ -204,6 +204,7 @@ def _is_private_ip(value: str) -> bool:
             ip.is_reserved,
             ip.is_multicast,
             ip.is_unspecified,
+            not ip.is_global,
         )
     )
 

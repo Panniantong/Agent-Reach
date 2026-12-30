@@ -704,6 +704,9 @@ class TestDownloadAudioSafety:
             ("http://127%2e0%2e0%2e1/a.mp3", "127.0.0.1"),
             ("http://local%68ost/a.mp3", "localhost"),
             ("http://127.0.0.1\\@example.com/a.mp3", "127.0.0.1"),
+            # Shared address space (RFC 6598), including Alibaba Cloud metadata.
+            ("http://100.64.0.1/a.mp3", "100.64.0.1"),
+            ("http://100.100.100.200/latest/meta-data/", "100.100.100.200"),
         ],
     )
     def test_rejects_shorthand_ipv4_spellings_of_internal_hosts(
