@@ -127,7 +127,7 @@ AUDIO_URL=$(echo "$PAGE" | perl -ne 'while (/(https:\/\/media\.xyzcdn\.net\/[^"]
 TITLE=$(echo "$PAGE" | perl -ne 'if (/"title":"([^"]*)"/) { print "$1\n"; last }' | head -1)
 
 if [ -z "$AUDIO_URL" ]; then
-    echo "❌ 无法从页面提取音频链接"
+    echo "❌ 无法从页面提取音频链接" >&2
     exit 1
 fi
 
@@ -236,8 +236,8 @@ for i in $(seq 0 $((NUM_CHUNKS - 1))); do
     BODY=$(echo "$RESPONSE" | sed '$d')
     
     if [ "$HTTP_CODE" != "200" ]; then
-        echo "❌ API 错误 (HTTP $HTTP_CODE)"
-        echo "$BODY"
+        # 单行写到 stderr：调用方只把 stderr 最后一行报告给用户
+        echo "❌ API 错误 (HTTP $HTTP_CODE): $(echo "$BODY" | tr '\n' ' ')" >&2
         
         # 如果是速率限制，等待后重试
         if [ "$HTTP_CODE" = "429" ]; then
@@ -266,7 +266,7 @@ for i in $(seq 0 $((NUM_CHUNKS - 1))); do
             BODY=$(echo "$RESPONSE" | sed '$d')
             
             if [ "$HTTP_CODE" != "200" ]; then
-                echo "   ❌ 重试失败"
+                echo "❌ 重试失败 (HTTP $HTTP_CODE): $(echo "$BODY" | tr '\n' ' ')" >&2
                 exit 1
             fi
         else
