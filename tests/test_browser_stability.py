@@ -186,3 +186,146 @@ def test_twitter_empty_search_returns_not_found_or_need_login(monkeypatch):
     with pytest.raises(ReachError) as exc:
         twitter.TwitterChannel()._opencli_search(query="no-hits-xyz", limit=5, timeout=30)
     assert exc.value.code == NEED_LOGIN
+
+
+def test_chrome_argv_disables_dips():
+    for headless in (True, False):
+        argv = browser.chrome_argv("/chrome", "about:blank", pipe=False, headless=headless)
+        assert "--disable-features=DIPS" in argv
+
+
+def test_cloak_launcher_merges_playwright_disabled_features_with_dips(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    context = SimpleNamespace(pages=[Mock()])
+    launch = Mock(return_value=context)
+    monkeypatch.setitem(sys.modules, "cloakbrowser", SimpleNamespace(launch_persistent_context=launch))
+
+    browser_watcher._launch_cloak("about:blank", headless=True)
+
+    args = launch.call_args.kwargs["args"]
+    disable_args = [a for a in args if a.startswith("--disable-features=")]
+    assert len(disable_args) == 1
+    features = disable_args[0].split("=", 1)[1].split(",")
+    assert "DIPS" in features
+    assert "DestroyProfileOnBrowserClose" in features
+    assert "AvoidUnnecessaryBeforeUnloadCheckSync" in features
+    assert len(features) == len(set(features))
+
+
+def test_playwright_disabled_features_parses_bundle_and_ignores_comments(tmp_path, monkeypatch):
+    import importlib.util
+    from types import SimpleNamespace
+
+    bundle = tmp_path / "driver" / "package" / "lib" / "coreBundle.js"
+    bundle.parent.mkdir(parents=True)
+    bundle.write_text(
+        'disabledFeatures = [\n'
+        '  // comment with "IgnoredCommentFeature"\n'
+        '  "DestroyProfileOnBrowserClose",\n'
+        '  "CustomPlaywrightFeature",\n'
+        '];\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name: SimpleNamespace(submodule_search_locations=[str(tmp_path)]) if name == "playwright" else None,
+    )
+
+    features = browser_watcher._playwright_disabled_features()
+    assert features == ["DestroyProfileOnBrowserClose", "CustomPlaywrightFeature", "DIPS"]
+
+
+def test_save_session_preserves_silently_wiped_site_cookies(monkeypatch):
+    import time
+
+    browser.browser_root().mkdir(parents=True, exist_ok=True)
+    future = time.time() + 3600
+    past = time.time() - 3600
+    initial = {
+        "cookies": [
+            {"name": "web_session", "value": "xhs_live", "domain": ".xiaohongshu.com", "path": "/", "expires": future},
+            {"name": "stale_tok", "value": "expired", "domain": ".xiaohongshu.com", "path": "/", "expires": past},
+            {"name": "auth_token", "value": "x_live", "domain": ".x.com", "path": "/", "expires": future},
+        ]
+    }
+    (browser.browser_root() / "session.json").write_text(json.dumps(initial), encoding="utf-8")
+
+    # Simulate Chromium DIPS wiping xiaohongshu.com while x.com remains alive.
+    monkeypatch.setattr(
+        cdp,
+        "call",
+        lambda method, *a, **k: {
+            "cookies": [
+                {"name": "auth_token", "value": "x_live", "domain": ".x.com", "path": "/", "expires": future},
+            ]
+        },
+    )
+
+    browser.save_session()
+
+    saved = json.loads((browser.browser_root() / "session.json").read_text(encoding="utf-8"))["cookies"]
+    names = {(c["domain"], c["name"]) for c in saved}
+    assert (".x.com", "auth_token") in names
+    assert (".xiaohongshu.com", "web_session") in names
+    assert (".xiaohongshu.com", "stale_tok") not in names
+
+
+def test_save_session_guards_empty_reply_and_respects_logout(monkeypatch):
+    import time
+
+    browser.browser_root().mkdir(parents=True, exist_ok=True)
+    future = time.time() + 3600
+    session_path = browser.browser_root() / "session.json"
+    initial = {
+        "cookies": [
+            {"name": "web_session", "value": "xhs_live", "domain": ".xiaohongshu.com", "path": "/", "expires": future},
+            {"name": "a1", "value": "device", "domain": ".xiaohongshu.com", "path": "/", "expires": future},
+            {"name": "auth_token", "value": "x_live", "domain": ".x.com", "path": "/", "expires": future},
+        ]
+    }
+    session_path.write_text(json.dumps(initial), encoding="utf-8")
+
+    # 1. Transient empty CDP response must not wipe an existing snapshot.
+    monkeypatch.setattr(cdp, "call", lambda method, *a, **k: {"cookies": []})
+    browser.save_session()
+    saved = json.loads(session_path.read_text(encoding="utf-8"))["cookies"]
+    assert len(saved) == 3
+
+    # 2. In-site logout removes web_session while keeping device cookie a1 -> saved faithfully.
+    monkeypatch.setattr(
+        cdp,
+        "call",
+        lambda method, *a, **k: {
+            "cookies": [
+                {"name": "a1", "value": "device", "domain": ".xiaohongshu.com", "path": "/", "expires": future},
+                {"name": "auth_token", "value": "x_live", "domain": ".x.com", "path": "/", "expires": future},
+            ]
+        },
+    )
+    browser.save_session()
+    saved = json.loads(session_path.read_text(encoding="utf-8"))["cookies"]
+    assert (".xiaohongshu.com", "web_session") not in {(c["domain"], c["name"]) for c in saved}
+    assert (".xiaohongshu.com", "a1") in {(c["domain"], c["name"]) for c in saved}
+
+    # 3. Explicit clear_site drop removes the entire domain cleanly.
+    monkeypatch.setattr(
+        cdp,
+        "call",
+        lambda method, *a, **k: {
+            "cookies": [
+                {"name": "auth_token", "value": "x_live", "domain": ".x.com", "path": "/", "expires": future},
+            ]
+        },
+    )
+    browser._save_session_unlocked(allow_drop_domains=["xiaohongshu.com"])
+    saved = json.loads(session_path.read_text(encoding="utf-8"))["cookies"]
+    assert {(c["domain"], c["name"]) for c in saved} == {(".x.com", "auth_token")}
+
+    # 4. Explicit clear_site on the last remaining domain writes an empty cookie list.
+    monkeypatch.setattr(cdp, "call", lambda method, *a, **k: {"cookies": []})
+    browser._save_session_unlocked(allow_drop_domains=["x.com"])
+    saved = json.loads(session_path.read_text(encoding="utf-8"))["cookies"]
+    assert saved == []

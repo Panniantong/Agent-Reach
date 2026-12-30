@@ -71,6 +71,66 @@ def _load_extension(conn) -> None:
         print(f"Extensions.loadUnpacked failed: {reply.get('error')}", file=sys.stderr, flush=True)
 
 
+_PLAYWRIGHT_FALLBACK_DISABLED_FEATURES = (
+    "AvoidUnnecessaryBeforeUnloadCheckSync",
+    "DestroyProfileOnBrowserClose",
+    "DialMediaRouteProvider",
+    "GlobalMediaControls",
+    "HttpsUpgrades",
+    "LensOverlay",
+    "MediaRouter",
+    "PaintHolding",
+    "ThirdPartyStoragePartitioning",
+    "Translate",
+    "AutoDeElevate",
+    "OptimizationHints",
+    "NetworkTimeServiceQuerying",
+    "AimEnabled",
+    "msForceBrowserSignIn",
+    "msEdgeUpdateLaunchServicesPreferredVersion",
+)
+
+
+def _playwright_disabled_features() -> list[str]:
+    """Return Playwright's default Chromium disabledFeatures merged with ``DIPS``.
+
+    Chromium keeps only the last ``--disable-features`` switch on the command line,
+    and Playwright appends user ``args`` without merging ``--disable-features``.
+    Preserving Playwright's defaults alongside ``DIPS`` stops Chromium's Bounce
+    Tracking Mitigations (DIPS) from wiping QR-code / imported site logins after
+    OpenCLI parks tabs to ``idle.html`` without clobbering Playwright flags.
+    """
+    import importlib.util
+    import re
+    from pathlib import Path
+
+    features: list[str] = []
+    with contextlib.suppress(Exception):
+        spec = importlib.util.find_spec("playwright")
+        if spec and spec.submodule_search_locations:
+            root = Path(next(iter(spec.submodule_search_locations)))
+            candidates = (
+                root / "driver" / "package" / "lib" / "coreBundle.js",
+                root / "driver" / "package" / "lib" / "server" / "chromium" / "chromiumSwitches.js",
+            )
+            for candidate in candidates:
+                if not candidate.is_file():
+                    continue
+                text = candidate.read_text("utf-8", errors="ignore")
+                match = re.search(r"disabledFeatures\s*=\s*\[(.*?)\]", text, re.S)
+                if match:
+                    body = re.sub(r"//[^\n]*", "", match.group(1))
+                    found = re.findall(r'["\']([A-Za-z0-9_.-]+)["\']', body)
+                    if "DestroyProfileOnBrowserClose" in found:
+                        features = found
+                        break
+    if not features:
+        features = list(_PLAYWRIGHT_FALLBACK_DISABLED_FEATURES)
+    if "DIPS" not in features:
+        features.append("DIPS")
+    return list(dict.fromkeys(features))
+
+
 def _launch_cloak(url: str, *, headless: bool = True):
     """Use the SDK's public launcher; one persistent profile, no site rules."""
     from cloakbrowser import launch_persistent_context
@@ -85,10 +145,14 @@ def _launch_cloak(url: str, *, headless: bool = True):
         if parsed.username:
             proxy_options.update(username=unquote(parsed.username), password=unquote(parsed.password or ""))
 
-
+    disable_features = ",".join(_playwright_disabled_features())
     ctx = launch_persistent_context(
         str(browser.profile_dir()), headless=headless, locale="zh-CN",
-        args=["--remote-debugging-address=127.0.0.1", f"--remote-debugging-port={browser.CDP_PORT}"],
+        args=[
+            "--remote-debugging-address=127.0.0.1",
+            f"--remote-debugging-port={browser.CDP_PORT}",
+            f"--disable-features={disable_features}",
+        ],
         extension_paths=[str(browser.extension_dir())],
         proxy=proxy_options,
     )
