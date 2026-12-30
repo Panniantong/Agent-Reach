@@ -763,3 +763,21 @@ def test_help_does_not_hide_unknown_names(capsys, fake_cli, argv):
     code, out = _run(capsys, argv)
     assert code == 1
     assert out["error"]["code"] == "BAD_INPUT" and "bogus" in out["error"]["message"]
+
+
+@pytest.mark.parametrize("url, channel", [
+    ("github.com/cli/cli", "github"),
+    ("www.v2ex.com/t/1000", "v2ex"),
+    ("youtube.com/watch?v=jNQXAC9IVRw", "youtube"),
+    ("example.com/page", "web"),
+])
+def test_read_routes_links_without_a_scheme(capsys, monkeypatch, url, channel):
+    seen = []
+
+    def fake_run(ch, action, params, **_kwargs):
+        seen.append((ch.name, action, params["target"]))
+        return {"ok": True}
+
+    monkeypatch.setattr(unified, "run_action", fake_run)
+    assert _run(capsys, ["read", url])[0] == 0
+    assert seen == [(channel, "read", f"https://{url}")]
