@@ -12,7 +12,7 @@ from pathlib import Path
 
 from agent_reach.utils.process import windows_hidden_kwargs
 
-from . import tools
+from . import run, tools
 from .result import NEED_SETUP, ReachError
 
 URL = "http://127.0.0.1:19825"
@@ -42,12 +42,28 @@ def launch_spec() -> tuple[list[str], str]:
         package = root / "package.json"
         if daemon.is_file() and package.is_file():
             return [node, str(daemon)], str(json.loads(package.read_text("utf-8"))["version"])
+    # A shared shims directory can hide npm's global link beside the real Node.
+    if Path(exe).parent == Path(node).parent and Path(exe).parent.name == "shims":
+        try:
+            binary = Path(run.run_cmd([node, "-p", "process.execPath"], timeout=3).strip())
+            link = binary.with_name("opencli")
+            name = tools.TOOLS["opencli"].package
+            root = binary.parent.parent / "lib" / "node_modules" / name
+            daemon = root / "dist/src/daemon.js"
+            pkg = json.loads((root / "package.json").read_text("utf-8"))
+            if (binary.is_absolute() and binary.is_file() and link.is_symlink() and daemon.is_file()
+                    and pkg["name"] == name and link.samefile(root / pkg["bin"]["opencli"])
+                    and pkg["version"] in run.run_cmd([exe, "--version"], timeout=3).splitlines()):
+                return [str(binary), str(daemon)], pkg["version"]
+        except (ReachError, OSError, ValueError, TypeError, KeyError):
+            pass
     raise ReachError(NEED_SETUP, "Unsupported OpenCLI package layout; reinstall official OpenCLI")
 
 
-def require_compatible() -> dict:
+def require_compatible(version: str | None = None) -> dict:
     """Do not let upstream CLI auto-restart an unrelated older daemon."""
-    _, version = launch_spec()
+    if version is None:
+        _, version = launch_spec()
     current = status()
     if current and current.get("daemonVersion") != version:
         raise ReachError(NEED_SETUP, "An OpenCLI Bridge of another version is running; left it unchanged",
@@ -66,14 +82,14 @@ def require_running() -> dict:
 
 def start():
     """Return a child handle only when Reach started this process."""
-    argv, _ = launch_spec()
-    if require_compatible():
+    argv, version = launch_spec()
+    if require_compatible(version):
         return None
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, **windows_hidden_kwargs())
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
-        current = require_compatible()
+        current = require_compatible(version)
         if current:
             if current.get("pid") == proc.pid:
                 return proc
