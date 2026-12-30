@@ -8,6 +8,7 @@ from contextlib import nullcontext
 from typing import Any, Dict, List, Optional
 
 from agent_reach.channels.base import Action, Channel
+from agent_reach.utils.paths import PrivatePathError
 
 from . import state
 from .browser_binding import query_slot, wait_lock
@@ -127,7 +128,10 @@ def _remember(channel: Channel, action: str, backend: str, error: Optional[Reach
         if error is not None and error.code == RATE_LIMITED:
             saved.setdefault("cooldowns", {})[channel.name] = {
                 "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp}
-    state.mutate(change)
+    try:
+        state.mutate(change)
+    except (OSError, ReachError, PrivatePathError):
+        pass  # only bookkeeping: never lose the backend's answer over it
 
 
 def _pace_browser(channel: str, action: str, clock: Clock) -> None:
@@ -307,8 +311,8 @@ def run_action(
                     public["meta"]["attempts"] = attempts
                     public["meta"]["elapsed_ms"] = elapsed()
                     return public
-    except ReachError as exc:
-        errors.append(exc)
+    except (OSError, ReachError, PrivatePathError) as exc:
+        errors.append(classify(exc))
 
     errors = errors or cached_errors
     final = next((e for e in errors if e.code in FINAL_CODES), None)
