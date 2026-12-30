@@ -17,6 +17,7 @@ _PUBLIC_ACCESS = {
     'bilibili': '公开搜索、简介、统计可先读；部分公开接口可取评论及回复关系。',
     'xiaoyuzhou': '播客转录需要 Groq Key；安装不要求登录。',
     'v2ex': '公开主题正文和部分回复可先读；完整性、分页需要单独核对。',
+    'shuiyuan': '交大水源社区全站需 jAccount 登录；登录一次后直接只读调用 Discourse JSON 接口。',
     'reddit': '公开搜索、正文和部分评论可先读；部分公开 JSON 样本可含评论及 parent_id。',
     'twitter': '公开搜索摘要、部分单帖全文可先尝试；公开嵌入不提供评论流。',
     'xiaohongshu': '公开发现页可能提供笔记 ID 和作者；不据此认定正文、评论可读。',
@@ -40,6 +41,7 @@ _CAPABILITY_LIMITS = {
     'linkedin': ['当前仅声明职位搜索和 JD 读取，不承诺联系人或动态抓取。'],
     'boss': ['当前仅声明职位搜索和 JD 读取；登录不保证平台始终允许访问。'],
     'v2ex': ['回复是否完整须核对分页与实际返回数量。'],
+    'shuiyuan': ['仅只读搜索与读帖（不发帖/回帖），单次 read 默认返回前 20 楼。'],
 }
 
 
@@ -50,6 +52,7 @@ _QUICK_ACCESS = {
     'youtube': ('✅ 找视频、读简介、读字幕', '—'),
     'bilibili': ('✅ 找视频、读简介', '❌ 读字幕'),
     'v2ex': ('✅ 读帖子、看回复', '—'),
+    'shuiyuan': ('—', '❌ 搜帖、读帖、刷板块（需 jAccount 登录）'),
     'web': ('✅ 搜资料、读网页', '—'),
     'reddit': ('✅ 搜帖子、读正文、看评论', '—'),
     'twitter': ('✅ 搜摘要、试读原文', '❌ 搜推文、看动态、看回复'),
@@ -63,7 +66,7 @@ _QUICK_ACCESS = {
 
 _DISPLAY_NAMES = {
     'xiaoyuzhou': '小宇宙',
-    'github': 'GitHub', 'youtube': 'YouTube', 'bilibili': 'B站', 'v2ex': 'V2EX',
+    'github': 'GitHub', 'youtube': 'YouTube', 'bilibili': 'B站', 'v2ex': 'V2EX', 'shuiyuan': '水源社区',
     'web': '网页', 'reddit': 'Reddit', 'twitter': 'X / Twitter', 'facebook': 'Facebook',
     'instagram': 'Instagram', 'xiaohongshu': '小红书', 'linkedin': 'LinkedIn',
     'boss': 'BOSS直聘', 'xueqiu': '雪球',
