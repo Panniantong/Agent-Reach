@@ -265,6 +265,13 @@ def test_read_rejects_oversized_reader_response():
             "## Performing security verification\n"
         ),
         (
+            "Title: Just a moment...\n\n"
+            "URL Source: https://v2ex.com/t/1000\n\n"
+            "Warning: Target URL returned error 403: Forbidden\n\n"
+            "Markdown Content:\n"
+            "## v2ex.com\n\n## Performing security verification\n"
+        ),
+        (
             "Title: Attention Required! | Cloudflare\n\n"
             "Sorry, you have been blocked.\n\nRay ID: 1234567890abcdef\n"
         ),

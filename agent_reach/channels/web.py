@@ -68,7 +68,11 @@ def _is_antibot_page(body: bytes) -> bool:
     cloudflare_block = "title: attention required! | cloudflare" in sample and (
         "ray id" in sample or "/cdn-cgi/challenge-platform/" in sample
     )
-    return (jina_captcha_warning and challenge_structure) or cloudflare_block
+    # Newer challenge pages carry Jina's 403 warning instead of the CAPTCHA one.
+    cloudflare_challenge = (
+        "title: just a moment..." in sample and "warning: target url returned error 403" in sample
+    )
+    return (jina_captcha_warning and challenge_structure) or cloudflare_block or cloudflare_challenge
 
 
 #: How Reddit's two block pages open. Posts that quote these lines start differently.
