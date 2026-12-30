@@ -8,8 +8,10 @@ search / fetch should use those first.
 import http.client
 import json
 import re
+import string
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from agent_reach.runtime.result import (
@@ -232,7 +234,8 @@ class WebChannel(Channel):
     def read(self, url: str, timeout: float = 30) -> str:
         """通过 Jina Reader 读取网页，返回 Markdown 全文。"""
         url = normalize_public_http_url(url)
-        jina_url = f"https://r.jina.ai/{url}"
+        # http.client only sends ASCII request lines; a pasted `/wiki/上海` must be percent-encoded.
+        jina_url = f"https://r.jina.ai/{urllib.parse.quote(url, safe=string.punctuation)}"
         req = urllib.request.Request(
             jina_url,
             headers={"User-Agent": _UA, "Accept": "text/plain"},
