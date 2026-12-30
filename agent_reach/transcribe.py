@@ -312,7 +312,7 @@ def compress_audio(src: Path, out_dir: Path) -> Path:
 
 
 def chunk_audio(src: Path, out_dir: Path, segment_seconds: int = CHUNK_SECONDS) -> List[Path]:
-    """Split src into segments. Re-encodes each segment so cuts align to keyframes."""
+    """Split compress_audio's m4a into segments without re-encoding: every AAC frame is a keyframe."""
     if segment_seconds <= 0:
         raise TranscribeError("chunk segment duration must be positive")
     possible_chunks = (
@@ -340,12 +340,8 @@ def chunk_audio(src: Path, out_dir: Path, segment_seconds: int = CHUNK_SECONDS) 
             "segment",
             "-segment_time",
             str(segment_seconds),
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-b:a",
-            "32k",
+            "-c",
+            "copy",
             str(pattern),
         ]
     )
