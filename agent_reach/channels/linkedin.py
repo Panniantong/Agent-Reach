@@ -27,6 +27,14 @@ class LinkedInChannel(OpenCLISiteChannel):
                (("opencli", "_read"),), timeout=90, public_web=("linkedin.com/jobs/view/",)),
     )
 
+    def can_handle(self, url: str) -> bool:
+        # `read` only understands job links; the web reader can open the other public pages.
+        try:
+            self._job_url(url)
+        except ReachError:
+            return False
+        return True
+
     def _jobs(self, *, query, location, limit, timeout):
         args = ["search", query, "--limit", str(limit)]
         if location:

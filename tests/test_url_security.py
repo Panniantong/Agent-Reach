@@ -73,8 +73,8 @@ def test_credential_channels_reject_lookalikes_and_userinfo(channel, malicious_u
         ),
         (
             LinkedInChannel(),
-            "https://www.linkedin.com/in/example",
-            "https://linkedin.com:443/in/example",
+            "https://www.linkedin.com/jobs/view/123",
+            "https://linkedin.com:443/jobs/view/engineer-at-example-123",
         ),
         (
             V2EXChannel(),
@@ -153,6 +153,18 @@ def test_github_can_handle_rejects_unreadable_github_pages(url):
 )
 def test_github_can_handle_accepts_repo_issue_and_pr_links(url):
     assert GitHubChannel().can_handle(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.linkedin.com/company/github/",
+        "https://www.linkedin.com/in/example",
+        "https://www.linkedin.com/pulse/some-article-author",
+    ],
+)
+def test_linkedin_can_handle_leaves_non_job_pages_to_the_web_reader(url):
+    assert not LinkedInChannel().can_handle(url)
 
 
 @pytest.mark.parametrize(
