@@ -59,6 +59,11 @@ class Channel(ABC):
     level: str = ""
     #: Unified actions this channel exposes.
     actions: Tuple[Action, ...] = ()
+    #: Independent providers share limits by name across actions. When set,
+    #: unlisted backends contact individual sites and have no shared health.
+    independent_backends: Tuple[str, ...] = ()
+    #: Cap each attempt and divide the remaining time among fallback options.
+    backend_timeout: Optional[float] = None
     #: Tool whose login lives in ~/.agent-reach/sessions/<session>/ ("" = none).
     session: str = ""
     #: Interactive command the user runs to log in (run with HOME = session dir).

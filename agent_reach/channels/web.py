@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Web — search (Exa) and read any page (Jina Reader, Exa fallback).
+"""Web — search (Brave, Exa) and read public pages (direct, Jina Reader, Exa).
 
 This channel is a fallback: agents that already have working built-in web
 search / fetch should use those first.
@@ -9,9 +9,10 @@ import http.client
 import json
 import re
 import time
-import urllib.error
 import urllib.request
 
+from agent_reach.backends.brave import brave_search
+from agent_reach.backends.web_direct import MAX_RESPONSE_BYTES, direct_read
 from agent_reach.runtime.result import (
     BAD_INPUT,
     NOT_FOUND,
@@ -27,7 +28,6 @@ from agent_reach.utils.url import host_matches, normalize_public_http_url
 from .base import Action, Channel, Param
 
 _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 _ANTIBOT_SCAN_BYTES = 4096
 _EXA_MCP = "https://mcp.exa.ai/mcp"
 _JINA_TARGET_STATUS_RE = re.compile(r"^Warning: Target URL returned error (\d{3})\b", re.M)
@@ -206,22 +206,24 @@ class WebChannel(Channel):
     description = "网页搜索与阅读（Agent 自带工具不可用时的保底）"
 
     level = "default"
+    independent_backends = ("brave", "jina", "exa")
+    backend_timeout = 12.0
     actions = (
         Action(
             "search",
-            "Search the web (Exa semantic search)",
+            "Search the web (Brave Search, Exa fallback)",
             (
                 Param("query", "what to search for"),
                 Param("limit", "max results", required=False, type=int, default=5),
             ),
-            (("exa", "_exa_search"),),
+            (("brave", "_brave_search"), ("exa", "_exa_search")),
             live_test={"query": "yt-dlp github repository", "limit": 2},
         ),
         Action(
             "read",
             "Read a web page as clean text",
             (Param("target", "page URL"),),
-            (("jina", "_jina_read"), ("exa", "_exa_read")),
+            (("direct", "_direct_read"), ("jina", "_jina_read"), ("exa", "_exa_read")),
             live_test={"target": "https://example.com"},
         ),
     )
@@ -238,10 +240,10 @@ class WebChannel(Channel):
             headers={"User-Agent": _UA, "Accept": "text/plain"},
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read(_MAX_RESPONSE_BYTES + 1)
-        if len(body) > _MAX_RESPONSE_BYTES:
+            body = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(body) > MAX_RESPONSE_BYTES:
             raise ValueError(
-                f"Jina Reader response exceeds {_MAX_RESPONSE_BYTES} byte limit"
+                f"Jina Reader response exceeds {MAX_RESPONSE_BYTES} byte limit"
             )
         if _is_antibot_page(body):
             raise RuntimeError(
@@ -253,6 +255,14 @@ class WebChannel(Channel):
         return text
 
     # ── unified entry backends ──
+
+    def _brave_search(self, *, query: str, limit: int, timeout: float) -> list:
+        return brave_search(query, limit, timeout)
+
+    def _direct_read(self, *, target: str, timeout: float) -> list:
+        item = direct_read(target, timeout)
+        _reject_reddit_block(item["url"], item["text"])
+        return [item]
 
     def _exa_search(self, *, query: str, limit: int, timeout: float) -> list:
         text = _exa_call("web_search_exa", {"query": query, "objective": query, "numResults": limit}, timeout)
@@ -282,12 +292,6 @@ class WebChannel(Channel):
             body = self.read(url, timeout=timeout)
         except RuntimeError as exc:
             raise ReachError(UPSTREAM_BROKEN, str(exc)) from None
-        except urllib.error.HTTPError as exc:
-            if exc.code == 429:
-                # Jina Reader's own limit, not the site's or Exa's: pause only
-                # this backend and let `read` fall back to the next reader.
-                raise ReachError(UPSTREAM_BROKEN, "Jina Reader rate limit (HTTP 429)") from None
-            raise
         status = _jina_target_status(body)
         if status in (404, 410):
             # Jina still returns the site's not-found page as content; don't
