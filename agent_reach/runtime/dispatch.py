@@ -91,18 +91,28 @@ def _fingerprint(channel: Channel) -> Optional[str]:
 
 
 def cooldown(channel: str) -> Optional[dict]:
-    """A confirmed platform rate limit applies to every entry point and backend."""
+    """A confirmed limit applies to every entry point using this platform or provider."""
     saved = state.load()
-    for failure in (saved.get("cooldowns", {}).get(channel, {}),
-                    saved.get("setup_failures", {}).get(channel, {})):
-        left = RATE_LIMIT_SECONDS - state.age_seconds(failure.get("at"))
+    limits = saved.get("cooldowns", {})
+    # Before provider scoping, only Exa could set a web-wide rate limit.
+    legacy = limits.get("web", {}) if channel == "web/exa" else {}
+    for failure in (limits.get(channel, {}), legacy, saved.get("setup_failures", {}).get(channel, {})):
+        left = RATE_LIMIT_SECONDS - state.age_seconds(failure.get("at", ""))
         if failure.get("code") == RATE_LIMITED and left > 0:
             return {"code": RATE_LIMITED, "message": failure.get("message") or "Rate limited",
                     "retry_after_seconds": max(1, int(left))}
     return None
 
 
-def backend_pause(channel: Channel, action: str, backend: str) -> Optional[dict]:
+def backend_pause(channel: Channel, action: str, backend: str, *, explicit: bool = False) -> Optional[dict]:
+    if channel.independent_backends:
+        if backend not in channel.independent_backends:
+            return None
+        limited = cooldown(f"{channel.name}/{backend}")
+        if limited:
+            return limited
+    if explicit:
+        return None
     saved = state.load().get("backend_health", {}).get(channel.name, {}).get(action, {}).get(backend, {})
     if saved.get("fingerprint") != _fingerprint(channel):
         return None
@@ -115,6 +125,8 @@ def backend_pause(channel: Channel, action: str, backend: str) -> Optional[dict]
 
 
 def _remember(channel: Channel, action: str, backend: str, error: Optional[ReachError]) -> None:
+    if channel.independent_backends and backend not in channel.independent_backends:
+        return
     signature, stamp = _fingerprint(channel), state.now()
 
     def change(saved):
@@ -125,8 +137,10 @@ def _remember(channel: Channel, action: str, backend: str, error: Optional[Reach
             # Store diagnostics only; no query, result, Cookie, or upstream raw text.
             health[backend] = {"code": error.code, "at": stamp, "fingerprint": signature}
         if error is not None and error.code == RATE_LIMITED:
-            saved.setdefault("cooldowns", {})[channel.name] = {
-                "code": RATE_LIMITED, "message": "Platform reported a rate limit", "at": stamp}
+            scope = f"{channel.name}/{backend}" if channel.independent_backends else channel.name
+            source = backend if channel.independent_backends else "Platform"
+            saved.setdefault("cooldowns", {})[scope] = {
+                "code": RATE_LIMITED, "message": f"{source} reported a rate limit", "at": stamp}
     state.mutate(change)
 
 
@@ -146,7 +160,7 @@ def _pace_browser(channel: str, action: str, clock: Clock) -> None:
         state.mutate(lambda saved: saved.setdefault("request_starts", {}).__setitem__(channel, time.time()))
 
 
-def _call_with_deadline(fn, params: Dict[str, Any], clock: Clock) -> List[dict]:
+def _call_with_deadline(fn, params: Dict[str, Any], clock: Clock, *, cap: Optional[float] = None) -> List[dict]:
     """Run fn(timeout=..., **params); give up when the clock runs out.
 
     In-process HTTP calls cannot be interrupted, so the call runs in a daemon
@@ -154,7 +168,7 @@ def _call_with_deadline(fn, params: Dict[str, Any], clock: Clock) -> List[dict]:
     The backend may pause the clock (off_the_clock) while it waits for setup.
     """
     box: Dict[str, Any] = {}
-    budget = clock.remaining()
+    budget = clock.remaining() if cap is None else min(cap, clock.remaining())
 
     def target() -> None:
         bind(clock)
@@ -165,13 +179,17 @@ def _call_with_deadline(fn, params: Dict[str, Any], clock: Clock) -> List[dict]:
 
     worker = threading.Thread(target=target, daemon=True)
     worker.start()
-    while True:
-        left = clock.remaining() + 1.0
-        if left <= 0 and not clock.paused():
-            break
-        worker.join(max(left, 0.2))
-        if not worker.is_alive():
-            break
+    if cap is not None:
+        # HTTP timeouts alone do not bound DNS or a slow stream of bytes.
+        worker.join(budget)
+    else:
+        while True:
+            left = clock.remaining() + 1.0
+            if left <= 0 and not clock.paused():
+                break
+            worker.join(max(left, 0.2))
+            if not worker.is_alive():
+                break
     if worker.is_alive():
         raise ReachError(TIMEOUT, f"backend did not answer within {budget:.0f}s")
     if "error" in box:
@@ -228,7 +246,7 @@ def run_action(
     errors: List[ReachError] = []
     cached_errors: List[ReachError] = []
     try:
-        limited = cooldown(channel.name)
+        limited = None if channel.independent_backends else cooldown(channel.name)
         if limited:
             raise ReachError(RATE_LIMITED, limited["message"],
                              hint=f"Wait {limited['retry_after_seconds']} seconds before retrying this channel.")
@@ -247,16 +265,19 @@ def run_action(
         browser_action = any(b[0] in {"opencli", "boss-agent-cli"} for b in action.backends)
         lock = query_slot(channel.name, clock) if browser_action else nullcontext()
         with lock:
-            limited = cooldown(channel.name)
+            limited = None if channel.independent_backends else cooldown(channel.name)
             if limited:
                 raise ReachError(RATE_LIMITED, limited["message"])
             paced = False
-            for label, method_name in backends:
-                paused = backend_pause(channel, action_name, label) if not only_backend else None
+            for index, (label, method_name) in enumerate(backends):
+                paused = backend_pause(channel, action_name, label, explicit=bool(only_backend))
                 if paused:
                     attempts.append({"backend": label, "result": paused["code"], "skipped": True,
                                      "retry_after_seconds": paused["retry_after_seconds"], "message": paused["message"]})
-                    cached_errors.append(ReachError(paused["code"], paused["message"]))
+                    hint = None
+                    if paused["code"] == RATE_LIMITED:
+                        hint = f"Wait {paused['retry_after_seconds']} seconds before retrying {label}."
+                    cached_errors.append(ReachError(paused["code"], paused["message"], hint=hint))
                     continue
                 if clock.remaining() <= 0:
                     attempts.append({"backend": label, "result": TIMEOUT})
@@ -266,12 +287,19 @@ def run_action(
                     _pace_browser(channel.name, action_name, clock)
                     paced = True
                 try:
-                    items = _call_with_deadline(getattr(channel, method_name), clean, clock)
+                    cap = None
+                    if channel.backend_timeout is not None:
+                        cap = min(channel.backend_timeout, clock.remaining() / (len(backends) - index))
+                    items = _call_with_deadline(getattr(channel, method_name), clean, clock, cap=cap)
                 except BaseException as exc:  # noqa: BLE001
                     err = classify(exc)
                     attempts.append({"backend": label, "result": err.code, "message": err.message})
                     errors.append(err)
                     _remember(channel, action_name, label, err)
+                    if channel.independent_backends and err.code == RATE_LIMITED:
+                        if not err.hint:
+                            err.hint = f"{label} is rate limited. Wait before retrying this backend."
+                        continue
                     if err.code in FINAL_CODES:
                         break
                     continue
@@ -311,7 +339,9 @@ def run_action(
         errors.append(exc)
 
     errors = errors or cached_errors
-    final = next((e for e in errors if e.code in FINAL_CODES), None)
+    # A definitive answer from a fallback takes precedence over an earlier
+    # provider's rate limit.
+    final = next((e for e in reversed(errors) if e.code in FINAL_CODES), None)
     err = final or (_pick_error(errors) if errors else ReachError(BAD_INPUT, f"no backend named '{only_backend}'"))
     return envelope(
         channel=channel.name,

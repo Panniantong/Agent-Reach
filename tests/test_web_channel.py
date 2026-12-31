@@ -86,7 +86,7 @@ def test_exa_hosted_limits_stop_as_rate_limited(message, rpc_error):
         "result": {"isError": True, "content": [{"type": "text", "text": message}]},
     }
     with patch("agent_reach.channels.web.http_request", return_value=json.dumps(payload).encode()) as request:
-        out = run_action(WebChannel(), "search", {"query": "python"})
+        out = run_action(WebChannel(), "search", {"query": "python"}, only_backend="exa")
     assert out["error"]["code"] == RATE_LIMITED
     assert "built-in web search" in out["error"]["hint"]
     request.assert_called_once()
@@ -95,7 +95,7 @@ def test_exa_hosted_limits_stop_as_rate_limited(message, rpc_error):
 def test_exa_invalid_rpc_params_are_bad_input():
     payload = {"error": {"code": -32602, "message": "Invalid params: missing query"}}
     with patch("agent_reach.channels.web.http_request", return_value=json.dumps(payload).encode()):
-        out = run_action(WebChannel(), "search", {"query": "python"})
+        out = run_action(WebChannel(), "search", {"query": "python"}, only_backend="exa")
     assert out["error"]["code"] == BAD_INPUT
 
 
@@ -103,7 +103,7 @@ def test_exa_generic_failure_and_result_size_error_are_not_rate_limits():
     for message in ("Service temporarily unavailable", "Invalid result limit: expected a number"):
         payload = {"result": {"isError": True, "content": [{"type": "text", "text": message}]}}
         with patch("agent_reach.channels.web.http_request", return_value=json.dumps(payload).encode()):
-            out = run_action(WebChannel(), "search", {"query": "python"})
+            out = run_action(WebChannel(), "search", {"query": "python"}, only_backend="exa")
         assert out["error"]["code"] == UPSTREAM_BROKEN
 
 

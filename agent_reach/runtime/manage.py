@@ -176,7 +176,8 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
                     "item_count": len(out["items"]), "attempts": out["meta"]["attempts"],
                     "access": out["meta"].get("access"),
                 })
-                if err and err["code"] in {"PLATFORM_BLOCKED", "RATE_LIMITED", "NEED_LOGIN"}:
+                if err and (err["code"] in {"PLATFORM_BLOCKED", "NEED_LOGIN"}
+                            or (err["code"] == "RATE_LIMITED" and not ch.independent_backends)):
                     break
     by_action: Dict[tuple, bool] = {}
     codes: Dict[tuple, str] = {}

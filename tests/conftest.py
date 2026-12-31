@@ -90,6 +90,7 @@ def isolated_home(tmp_path, monkeypatch):
     def no_network(*args, **kwargs):
         raise OSError("Unit tests require an explicit mocked HTTP response")
     monkeypatch.setattr(urllib.request, "urlopen", no_network)
+    monkeypatch.setattr("agent_reach.backends.web_direct._connect", no_network)
 
     from agent_reach.runtime import bridge, cdp
     monkeypatch.setattr(bridge, "status", lambda: {"ok": True, "daemonVersion": "1.8.7", "profiles": []})
