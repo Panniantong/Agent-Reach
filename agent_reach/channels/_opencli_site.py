@@ -31,7 +31,8 @@ class OpenCLISiteChannel(Channel):
 
     # ── unified entry helper ──
 
-    def _opencli(self, args, timeout: float, *, empty_is_error: bool = True) -> list:
+    def _opencli(self, args, timeout: float, *, empty_is_error: bool = True,
+                 allow_empty: bool = False) -> list:
         """Run one OpenCLI command for this site and return unified items."""
         hint = (
             f"Run `agent-reach login {self.name}` and ask the user to log in to {self.login_hint} "
@@ -39,6 +40,14 @@ class OpenCLISiteChannel(Channel):
         )
         try:
             items = opencli_items(opencli_call(self.site, list(args), timeout=timeout, login_hint=hint))
+            if not items and allow_empty:
+                # A search with no matches is a result, not a failure: returning
+                # [] keeps dispatch from pausing the backend for 120 seconds.
+                # A readable cookie jar without the login cookie still means
+                # the empty result cannot be trusted, so ask for login instead.
+                if self._logged_out():
+                    raise ReachError(NEED_LOGIN, f"Not logged in to {self.login_hint}", hint=hint)
+                return []
             if not items and empty_is_error:
                 raise ReachError(UPSTREAM_BROKEN, "OpenCLI finished but returned no items")
         except ReachError as err:
