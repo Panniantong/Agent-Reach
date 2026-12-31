@@ -288,3 +288,154 @@ def test_restore_failure_preserves_the_original_snapshot(home, monkeypatch):
     with pytest.raises(ReachError,match='retained'):
         browser.restore_session()
     assert path.read_text()==original
+
+
+def test_cmd_uses_profile_handles_windows_quoting_casing_and_port():
+    from pathlib import PureWindowsPath
+
+    profile = PureWindowsPath(r"C:\Users\John Doe\.agent-reach\browser\profile")
+    # Quoted whole arg, quoted value, case/slash variants all match.
+    assert browser._cmd_uses_profile(
+        r'"C:\Program Files\Google\Chrome\Application\chrome.exe" '
+        r'--remote-debugging-port=9333 "--user-data-dir=C:\Users\John Doe\.agent-reach\browser\profile" --headless=new',
+        profile, port=9333, windows=True,
+    )
+    assert browser._cmd_uses_profile(
+        r'chrome.exe --user-data-dir="c:/users/john doe/.agent-reach/browser/profile/" --remote-debugging-port=9333',
+        profile, port=9333, windows=True,
+    )
+    # Prefix sibling directories and mismatched ports must not match.
+    assert not browser._cmd_uses_profile(
+        r'chrome.exe --remote-debugging-port=9333 '
+        r'"--user-data-dir=C:\Users\John Doe\.agent-reach\browser\profile-before-cloak-123"',
+        profile, port=9333, windows=True,
+    )
+    assert not browser._cmd_uses_profile(
+        r'chrome.exe --remote-debugging-port=9222 '
+        r'"--user-data-dir=C:\Users\John Doe\.agent-reach\browser\profile"',
+        profile, port=9333, windows=True,
+    )
+    # Helper/crashpad processes carry --user-data-dir without --remote-debugging-port
+    # and must not match when verifying ownership of a specific port.
+    assert not browser._cmd_uses_profile(
+        r'chrome.exe --type=crashpad-handler '
+        r'"--user-data-dir=C:\Users\John Doe\.agent-reach\browser\profile"',
+        profile, port=9333, windows=True,
+    )
+    assert not browser._cmd_uses_profile(
+        r'chrome.exe --remote-debugging-port=9333 --user-data-dir=C:\Users\other\Chrome',
+        profile, port=9333, windows=True,
+    )
+
+
+def test_profile_pids_recognizes_windows_browser_and_allows_stop(home, monkeypatch):
+    import sys
+
+    profile = browser.profile_dir()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(browser, "CDP_PORT", 9333)
+    monkeypatch.setattr(browser, "watcher_running", lambda: False)
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(
+        browser,
+        "windows_process_cmdlines",
+        lambda: [
+            (os.getpid(), f'python.exe --user-data-dir="{profile}" --remote-debugging-port=9333'),
+            (1001, 'chrome.exe --remote-debugging-port=9333 --user-data-dir=C:\\unrelated'),
+            (1002, f'chrome.exe --remote-debugging-port=9222 --user-data-dir="{profile}"'),
+            (1003, f'chrome.exe --remote-debugging-port=9333 "--user-data-dir={profile}" --headless=new'),
+        ],
+    )
+    assert browser._profile_pids() == [1003]
+    # Ownership check passes without touching CDP prematurely, and stop() proceeds to close.
+    closed = []
+    monkeypatch.setattr(browser, "save_session", lambda: None)
+    monkeypatch.setattr(cdp, "call", lambda method, *a, **k: closed.append(method) or {})
+    monkeypatch.setattr(browser, "wait_for", lambda check, *a, **k: True)
+    assert browser.stop() is True
+    assert "Browser.close" in closed
+
+
+def test_windows_process_cmdlines_detects_live_child_with_profile_dir(home, monkeypatch):
+    import subprocess
+    import sys
+
+    if sys.platform != "win32":
+        pytest.skip("Windows-only live process command-line check")
+    profile = browser.profile_dir()
+    profile.mkdir(parents=True)
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import time; time.sleep(30)",
+            f"--remote-debugging-port={browser.CDP_PORT}",
+            f"--user-data-dir={profile}",
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        assert proc.pid in browser._profile_pids()
+        monkeypatch.setattr(browser, "watcher_running", lambda: False)
+        browser._require_owned()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
+def test_windows_chrome_fallback_launch_and_watcher_pass_port_and_record_backend(home, monkeypatch):
+    from types import SimpleNamespace
+
+    launched = []
+
+    def fake_popen(argv, **kwargs):
+        launched.append((argv, kwargs))
+        return SimpleNamespace(pid=4321, poll=lambda: None)
+
+    monkeypatch.setattr(browser, "CDP_PORT", 9333)
+    monkeypatch.setattr(browser, "ensure_chrome", lambda: r"C:\Chrome\chrome.exe")
+    monkeypatch.setattr(browser, "can_load_extension", lambda: False)
+    monkeypatch.setattr(browser, "watcher_running", lambda: False)
+    monkeypatch.setattr(browser, "wait_for", lambda check, *a, **k: True)
+    monkeypatch.setattr(browser.subprocess, "Popen", fake_popen)
+
+    browser._launch("about:blank", headless=True)
+
+    assert len(launched) == 2
+    watcher_argv, watcher_kwargs = launched[1]
+    assert watcher_argv[1:3] == ["-m", "agent_reach.runtime.browser_watcher"]
+    assert watcher_kwargs["env"]["REACH_BROWSER_PORT"] == "9333"
+    assert watcher_kwargs["env"]["PYTHONPATH"]
+    state = browser._load_state()
+    assert state["running_backend"] == "chrome"
+    assert state["profile_backend"] == "chrome"
+    assert state["headless"] is True
+
+
+def test_ensure_running_reattaches_watcher_for_windows_chrome_fallback(home, monkeypatch):
+    from contextlib import nullcontext
+
+    spawned = []
+    ready_checks = {"n": 0}
+
+    def fake_wait_for(check, *a, **k):
+        ready_checks["n"] += 1
+        return True
+
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(browser, "watcher_running", lambda: False)
+    monkeypatch.setattr(browser, "_profile_pids", lambda: [4321])
+    monkeypatch.setattr(browser, "can_load_extension", lambda: False)
+    monkeypatch.setattr(browser, "dedicated_context", lambda: None)
+    monkeypatch.setattr(browser, "bound_context", lambda: "ctx-1")
+    monkeypatch.setattr(browser, "connected_contexts", lambda: [])
+    monkeypatch.setattr(browser, "start_lock", lambda *a, **k: nullcontext())
+    monkeypatch.setattr(browser, "_spawn_watcher", lambda: spawned.append(True))
+    monkeypatch.setattr(browser, "wait_for", fake_wait_for)
+    monkeypatch.setattr(browser, "stop", lambda *a, **k: pytest.fail("should not stop Windows Chrome fallback"))
+
+    browser.ensure_running()
+    assert spawned == [True]
+    assert ready_checks["n"] == 1

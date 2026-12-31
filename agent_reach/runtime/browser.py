@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import ntpath
 import os
 import platform
 import re
@@ -23,7 +24,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Callable, Iterator, List, Optional
 
 from agent_reach.utils.paths import (
@@ -33,7 +34,7 @@ from agent_reach.utils.paths import (
     make_private_dir,
     read_small_text_no_follow,
 )
-from agent_reach.utils.process import windows_hidden_kwargs
+from agent_reach.utils.process import windows_hidden_kwargs, windows_process_cmdlines
 
 DEFAULT_CDP_PORT = 9222
 
@@ -501,6 +502,7 @@ def _launch(url: str, *, headless: bool = True) -> None:
                          stderr=subprocess.DEVNULL, **_detach_kwargs())
         if not wait_for(is_running, START_WAIT):
             raise ReachError(UPSTREAM_BROKEN, f"the Agent Reach browser did not open within {START_WAIT:.0f}s")
+        update_state(running_backend="chrome", profile_backend="chrome", headless=headless)
         _spawn_watcher()
         return
     if not extension_version():
@@ -528,10 +530,15 @@ def _spawn_watcher() -> None:
     """Windows: start the detached idle watcher for an already-open browser unless one runs."""
     if watcher_running():
         return
-    subprocess.Popen(
-        [sys.executable, "-m", "agent_reach.runtime.browser_watcher"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **_detach_kwargs(),
-    )
+    kwargs = _detach_kwargs()
+    with open(watcher_log_path(), "wb") as log:
+        subprocess.Popen(
+            [sys.executable, "-m", "agent_reach.runtime.browser_watcher"],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[2]),
+                 "REACH_BROWSER_PORT": str(CDP_PORT)},
+            **kwargs,
+        )
     # Hold start_lock until the watcher owns its lock, so a racing launch sees it.
     wait_for(watcher_running, 5.0, interval=0.1)
 
@@ -607,8 +614,11 @@ def ensure_running(context: Optional[str] = None) -> None:
         return
     with off_the_clock():
         with start_lock():
-            if can_load_extension() and is_running() and not watcher_running():
-                stop()  # only a verified Reach-owned orphan may be replaced
+            if is_running() and not watcher_running():
+                if can_load_extension():
+                    stop()  # only a verified Reach-owned orphan may be replaced
+                else:
+                    _spawn_watcher()
             if not is_running():
                 _launch("about:blank")
             if wait_for(ready, _remaining_start_wait()):
@@ -654,19 +664,109 @@ def open_url(url: str) -> None:
         pass
 
 
+def _split_win32_cmdline(cmd: str) -> List[str]:
+    """Split a Windows command line into arguments following Win32 quoting rules."""
+    args: List[str] = []
+    buf: List[str] = []
+    in_quotes = False
+    i = 0
+    n = len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if ch in " \t" and not in_quotes:
+            if buf:
+                args.append("".join(buf))
+                buf = []
+            i += 1
+        elif ch == "\\":
+            slashes = 0
+            while i < n and cmd[i] == "\\":
+                slashes += 1
+                i += 1
+            if i < n and cmd[i] == '"':
+                buf.append("\\" * (slashes // 2))
+                if slashes % 2:
+                    buf.append('"')
+                else:
+                    in_quotes = not in_quotes
+                i += 1
+            else:
+                buf.append("\\" * slashes)
+        elif ch == '"':
+            if in_quotes and i + 1 < n and cmd[i + 1] == '"':
+                buf.append('"')
+                i += 2
+            else:
+                in_quotes = not in_quotes
+                i += 1
+        else:
+            buf.append(ch)
+            i += 1
+    if buf:
+        args.append("".join(buf))
+    return args
+
+
+def _cmd_uses_profile(cmd: str, profile: PurePath, *, port: Optional[int] = None,
+                      windows: Optional[bool] = None) -> bool:
+    """Return True if a browser command line targets `profile` (and `port` when given)."""
+    is_win = (sys.platform == "win32") if windows is None else windows
+    if not is_win:
+        if port is not None:
+            m = re.search(r"(?:^|\s)--remote-debugging-port=(\d+)(?:\s|$)", cmd)
+            if not m or int(m.group(1)) != port:
+                return False
+        return f"--user-data-dir={profile} " in cmd + " "
+
+    args = _split_win32_cmdline(cmd)
+    if port is not None:
+        port_matched = False
+        for idx, arg in enumerate(args):
+            low = arg.lower()
+            if low.startswith("--remote-debugging-port="):
+                if arg.split("=", 1)[1].strip() == str(port):
+                    port_matched = True
+            elif low == "--remote-debugging-port" and idx + 1 < len(args):
+                if args[idx + 1].strip() == str(port):
+                    port_matched = True
+        if not port_matched:
+            return False
+
+    target = ntpath.normpath(str(profile)).rstrip("\\").lower()
+    for idx, arg in enumerate(args):
+        low = arg.lower()
+        if low.startswith("--user-data-dir="):
+            value = arg.split("=", 1)[1]
+        elif low == "--user-data-dir" and idx + 1 < len(args):
+            value = args[idx + 1]
+        else:
+            continue
+        if ntpath.normpath(value).rstrip("\\").lower() == target:
+            return True
+        if sys.platform == "win32":
+            with contextlib.suppress(OSError):
+                if os.path.samefile(value, profile):
+                    return True
+    return False
+
+
 def _profile_pids() -> List[int]:
-    """Processes started with our --user-data-dir (Chrome and its helpers)."""
+    """Main browser processes started with our --user-data-dir on CDP_PORT."""
+    profile = profile_dir()
     if sys.platform == "win32":
-        return []
+        return [
+            pid
+            for pid, cmd in windows_process_cmdlines()
+            if pid != os.getpid() and _cmd_uses_profile(cmd, profile, port=CDP_PORT, windows=True)
+        ]
     try:
         out = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
         return []
-    flag = f"--user-data-dir={profile_dir()}"
     pids = []
     for line in out.splitlines():
         pid, _, cmd = line.strip().partition(" ")
-        if pid.isdigit() and int(pid) != os.getpid() and (flag + " " in cmd + " "):
+        if pid.isdigit() and int(pid) != os.getpid() and _cmd_uses_profile(cmd, profile, port=CDP_PORT, windows=False):
             pids.append(int(pid))
     return pids
 

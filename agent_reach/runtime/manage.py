@@ -1028,7 +1028,8 @@ def configure(key: str, value: str) -> dict:
             raise ReachError(BAD_INPUT, "browser-port must be a number from 1024 to 65535")
         from . import browser
 
-        if browser.watcher_running():  # our browser on the old port; it reopens on the new one when next used
+        if browser.watcher_running() or (browser.is_running() and browser._profile_pids()):
+            # Close our browser on the old port so it reopens cleanly on the new one.
             browser.stop()
     Config().set(CONFIG_KEYS[key], int(value) if key == "browser-port" else value)
     return {"key": key, "saved": True}
