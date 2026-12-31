@@ -126,6 +126,16 @@ English (technical):
 
 
 
+## [Unreleased]
+
+中文：
+
+- YouTube 新增 `transcript` 动作：用户自己选择托管转录服务（`agent-reach configure transcript-api-provider <名称>`，可选 `getyoutubetranscript`、`transcriptfeed`，没有默认）并配置 Key 后，由该服务取字幕，本机不向 YouTube 发请求。它是单独的动作，不会在 YouTube 验证拦截后自动切换，也不会在多个服务之间自动切换。
+
+English:
+
+- YouTube gets a `transcript` action that reads the transcript from a hosted transcript API the user configured (`agent-reach configure transcript-api-provider <name>` and `transcript-api-key`; `getyoutubetranscript` and `transcriptfeed` are available, none is a default). The provider fetches the captions, so nothing is requested from YouTube on this machine. It is a separate action: it never runs as a fallback after a YouTube verification challenge, and never switches between providers on its own. The provider table in `agent_reach/hosted_transcript.py` takes one entry per service.
+
 ## [1.6.0] - 2026-10-23
 
 中文：
