@@ -151,7 +151,8 @@ def _exa_call(tool: str, arguments: dict, timeout: float) -> str:
 def _parse_exa_text(text: str) -> list:
     """Split Exa's `Title: / URL: / Published: / Author:` blocks into items."""
     items = []
-    for block in re.split(r"\n(?=Title: )", "\n" + text.strip()):
+    # Page text can hold a "Title:" line too; only a result's header has "URL:" right below it.
+    for block in re.split(r"\n(?=Title: .*\nURL: )", "\n" + text.strip()):
         block = block.strip()
         if not block.startswith("Title:"):
             continue
@@ -266,7 +267,7 @@ class WebChannel(Channel):
     def _exa_read(self, *, target: str, timeout: float) -> list:
         url = _public_url(target)
         text = _exa_call("web_fetch_exa", {"urls": [url], "maxCharacters": 20000}, timeout)
-        items = _parse_exa_text(text)
+        items = _parse_exa_text(text) if text.lstrip().startswith("Title:") else []
         if items:
             items[0]["url"] = items[0]["url"] or url
             _reject_reddit_block(url, items[0].get("text") or "")

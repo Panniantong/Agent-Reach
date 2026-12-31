@@ -390,3 +390,27 @@ def test_read_action_ignores_status_warnings_inside_page_content():
     with patch("urllib.request.urlopen", return_value=_resp(body.encode("utf-8"))):
         out = run_action(WebChannel(), "read", {"target": "https://example.com/post"})
     assert out["ok"] is True
+
+
+BOOK = "The Project Gutenberg eBook\n\nTitle: Pride and Prejudice\n\nAuthor: Jane Austen\n\nIt is a truth"
+
+
+def test_exa_search_keeps_a_title_line_inside_its_result():
+    text = (
+        f"Title: N/A\nURL: https://a.test/book.txt\nPublished: N/A\nAuthor: N/A\nHighlights:\n{BOOK}\n\n---\n\n"
+        "Title: Second\nURL: https://b.test/\nPublished: N/A\nAuthor: N/A\nHighlights:\nbody b"
+    )
+    with patch("agent_reach.channels.web._exa_call", return_value=text):
+        items = WebChannel()._exa_search(query="q", limit=2, timeout=5)
+    assert [i["url"] for i in items] == ["https://a.test/book.txt", "https://b.test/"]
+    assert BOOK in items[0]["text"]
+
+
+@pytest.mark.parametrize("url_line", ["", "URL: https://elsewhere.test/\n"])
+def test_exa_read_keeps_the_whole_page_when_it_has_a_title_line(url_line):
+    page = BOOK.replace("Prejudice\n", f"Prejudice\n{url_line}", 1)
+    text = f"# (no title)\nURL: https://a.test/book.txt\n\n{page}"
+    with patch("agent_reach.channels.web._exa_call", return_value=text):
+        item = WebChannel()._exa_read(target="https://a.test/book.txt", timeout=5)[0]
+    assert item["url"] == "https://a.test/book.txt"
+    assert page in item["text"]
