@@ -45,6 +45,14 @@ class TestOpenCLISiteChannels:
         assert ch.can_handle("https://instagr.am/p/abc123/")
         assert not ch.can_handle("https://facebook.com/openai")
 
+    def test_instagram_post_caption_is_returned_as_text(self, monkeypatch):
+        from agent_reach.channels import _opencli_site
+        from agent_reach.runtime.dispatch import run_action
+        row = {"index": 1, "caption": "Launch day", "likes": 5, "comments": 1, "type": "photo", "date": "12/31/2026"}
+        monkeypatch.setattr(_opencli_site, "opencli_call", lambda *a, **k: [row])
+        result = run_action(InstagramChannel(), "posts", {"username": "nasa"}, only_backend="opencli")
+        assert result["items"][0]["text"] == "Launch day"
+
 
 
 class TestV2EXChannel:

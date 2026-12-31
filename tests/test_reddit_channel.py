@@ -37,6 +37,20 @@ def test_unconfigured_browser_is_prepared_without_assuming_login(monkeypatch):
     assert "required_action" not in result and not result.get("blocked")
 
 
+@pytest.mark.parametrize("action,params", [("search", {"query": "flask"}), ("subreddit", {"name": "python"})])
+def test_post_body_is_returned_as_text(monkeypatch, action, params):
+    from agent_reach.channels import reddit
+    from agent_reach.runtime.dispatch import run_action
+    # OpenCLI calls the body of a post `selftext`; it is empty for a link post.
+    rows = [{"id": "1abc", "title": "Flask or FastAPI?", "author": "alice", "created_utc": 1767225600,
+             "url": "https://www.reddit.com/r/Python/comments/1abc/", "selftext": "Small API, one developer."},
+            {"id": "1abd", "title": "Flask 4 released", "author": "bob", "created_utc": 1767225601,
+             "url": "https://www.reddit.com/r/Python/comments/1abd/", "selftext": ""}]
+    monkeypatch.setattr(reddit, "opencli_call", lambda *a, **k: rows)
+    result = run_action(RedditChannel(), action, params, only_backend="opencli")
+    assert [item["text"] for item in result["items"]] == ["Small API, one developer.", None]
+
+
 def test_actual_login_error_is_reported_as_need_login(monkeypatch):
     from agent_reach.channels import reddit
     from agent_reach.runtime.dispatch import run_action
