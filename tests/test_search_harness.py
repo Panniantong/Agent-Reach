@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 from unittest.mock import Mock
 
 import pytest
@@ -248,3 +250,74 @@ def test_empty_search_succeeds_but_live_acceptance_remains_unverified(monkeypatc
     assert result["results"][0]["verified"] is False
     assert result["results"][0]["error"]["code"] == "EMPTY"
     assert manage.channel_status(ch, state.load())["status"] == "broken"
+
+
+def _named_channels(count):
+    channels = [SearchChannel() for _ in range(count)]
+    for i, ch in enumerate(channels):
+        ch.name = f"fixture{i}"
+        ch.second = ch.first
+    return channels
+
+
+def test_checks_run_channels_side_by_side_and_backends_of_one_channel_in_turn(monkeypatch):
+    channels = _named_channels(manage.CHECK_WORKERS)
+    together = threading.Barrier(len(channels))  # opens only when every channel is being tested at once
+    first_done = {ch.name: threading.Event() for ch in channels}
+
+    def connect(ch):
+        def first(**kw):
+            together.wait(timeout=5)
+            first_done[ch.name].set()
+            return [{"title": "first"}]
+
+        def second(**kw):
+            assert first_done[ch.name].is_set()
+            return [{"title": "second"}]
+
+        ch.first, ch.second = first, second
+
+    for ch in channels:
+        connect(ch)
+    monkeypatch.setattr(manage, "_channels", lambda: channels)
+
+    result = manage.run_checks()
+
+    assert result["ok"], result["results"]
+    assert [(r["channel"], r["backend"]) for r in result["results"]] == [
+        (ch.name, label) for ch in channels for label in ("first", "second")]
+    assert set(state.load()["checks"]) == {ch.name for ch in channels}
+
+
+def test_checks_never_test_more_channels_at_once_than_the_limit(monkeypatch):
+    channels = _named_channels(manage.CHECK_WORKERS * 3)
+    lock, running, most = threading.Lock(), set(), []
+
+    def connect(ch):
+        def probe(**kw):
+            with lock:
+                running.add(ch.name)
+                most.append(len(running))
+            time.sleep(0.02)
+            with lock:
+                running.discard(ch.name)
+            return [{"title": "result"}]
+
+        ch.first = ch.second = probe
+
+    for ch in channels:
+        connect(ch)
+    monkeypatch.setattr(manage, "_channels", lambda: channels)
+
+    assert len(manage.run_checks()["results"]) == len(channels) * 2
+    assert max(most) <= manage.CHECK_WORKERS
+
+
+def test_check_reports_an_internal_error_from_a_channel(monkeypatch):
+    from agent_reach.runtime import dispatch
+
+    monkeypatch.setattr(manage, "_channels", lambda: _named_channels(2))
+    monkeypatch.setattr(dispatch, "run_action", Mock(side_effect=ReachError("BUSY", "state is locked")))
+    with pytest.raises(ReachError, match="state is locked"):
+        manage.run_checks()
+    assert state.load()["checks"] == {}
