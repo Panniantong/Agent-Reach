@@ -77,3 +77,49 @@ def test_native_detail_uses_browser_only_and_keeps_references_private(monkeypatc
     monkeypatch.setattr(sys,'argv',['boss_native',json.dumps(spec)])
     assert boss_native.main()['error']['code']=='NEED_SETUP'
     assert calls==['private-reference']
+
+
+def test_read_rejects_job_detail_outside_url_path(monkeypatch):
+    import pytest
+
+    from agent_reach.backends import opencli
+    from agent_reach.runtime.result import BAD_INPUT, ReachError
+
+    ch = BossChannel()
+    calls = []
+    monkeypatch.setattr(ch, "_native", lambda payload, timeout: calls.append(("native", payload["job_id"])) or [])
+    monkeypatch.setattr(opencli, "opencli_call", lambda site, args, **kw: calls.append(("opencli", args[1])) or [])
+
+    for bad_url in [
+        "https://www.zhipin.com/web/user/?next=/job_detail/abc123.html",
+        "https://www.zhipin.com/web/geek/job#/job_detail/abc123.html",
+        "https://www.zhipin.com/foo/job_detail/abc123.html",
+        "https://www.zhipin.com/job_detail/abc123.html/extra",
+        "https://evil.com/job_detail/abc123.html",
+    ]:
+        with pytest.raises(ReachError) as exc:
+            ch._cli_read(target=bad_url, timeout=10)
+        assert exc.value.code == BAD_INPUT, bad_url
+        with pytest.raises(ReachError) as exc:
+            ch._opencli_read(target=bad_url, timeout=10)
+        assert exc.value.code == BAD_INPUT, bad_url
+
+    assert calls == []
+
+    for good_url in [
+        "https://www.zhipin.com/job_detail/abc_123-xyz.html",
+        "https://www.zhipin.com/job_detail/abc_123-xyz.html?ka=search_list_1",
+        "https://zhipin.com/job_detail/abc_123-xyz.html#top",
+    ]:
+        ch._cli_read(target=good_url, timeout=10)
+        ch._opencli_read(target=good_url, timeout=10)
+
+    assert calls == [
+        ("native", "abc_123-xyz"),
+        ("opencli", "abc_123-xyz"),
+        ("native", "abc_123-xyz"),
+        ("opencli", "abc_123-xyz"),
+        ("native", "abc_123-xyz"),
+        ("opencli", "abc_123-xyz"),
+    ]
+

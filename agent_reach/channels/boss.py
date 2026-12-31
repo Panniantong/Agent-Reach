@@ -3,9 +3,12 @@
 
 import json
 import os
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from agent_reach.runtime.result import (
+    BAD_INPUT,
     NEED_LOGIN,
     NEED_SETUP,
     PLATFORM_BLOCKED,
@@ -60,13 +63,18 @@ class BossChannel(Channel):
     def _cli_search(self, *, query: str, city, limit: int, timeout: float) -> list:
         return self._native({"action": "search", "query": query, "city": city, "limit": limit}, timeout)
 
-    def _cli_read(self, *, target: str, timeout: float) -> list:
-        import re
+    @staticmethod
+    def _job_id(target: str) -> str:
+        url = str(target).strip()
+        if not host_matches(url, "zhipin.com"):
+            raise ReachError(BAD_INPUT, "Expected a direct BOSS job URL")
+        match = re.fullmatch(r"/job_detail/([A-Za-z0-9_-]+)\.html", urlsplit(url).path)
+        if not match:
+            raise ReachError(BAD_INPUT, "Expected a direct BOSS job URL")
+        return match.group(1)
 
-        match = re.search(r"/job_detail/([A-Za-z0-9_-]+)\.html", str(target))
-        if not host_matches(str(target), "zhipin.com") or not match:
-            raise ReachError("BAD_INPUT", "Expected a direct BOSS job URL")
-        return self._native({"action": "read", "job_id": match.group(1)}, timeout)
+    def _cli_read(self, *, target: str, timeout: float) -> list:
+        return self._native({"action": "read", "job_id": self._job_id(target)}, timeout)
 
     def _native(self, payload: dict, timeout: float) -> list:
         from agent_reach.runtime import state
@@ -137,16 +145,10 @@ class BossChannel(Channel):
 
 
     def _opencli_read(self, *, target: str, timeout: float) -> list:
-        import re
-
         from agent_reach.backends.opencli import opencli_call, opencli_items
-        if not host_matches(str(target), "zhipin.com"):
-            raise ReachError("BAD_INPUT", "Expected a direct zhipin.com job URL")
-        match = re.search(r"/job_detail/([A-Za-z0-9_-]+)\.html", str(target))
-        if not match:
-            raise ReachError("BAD_INPUT", "Expected a direct BOSS job URL")
+        job_id = self._job_id(target)
         try:
-            rows = opencli_call("boss", ["detail", match.group(1)], timeout=timeout,
+            rows = opencli_call("boss", ["detail", job_id], timeout=timeout,
                                 login_hint="Run agent-reach login boss; complete login yourself in the dedicated browser.")
         except ReachError as exc:
             # Upstream's detector also matches hidden login components on readable
