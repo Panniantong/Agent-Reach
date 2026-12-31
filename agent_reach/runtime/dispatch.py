@@ -175,7 +175,8 @@ def _call_with_deadline(fn, params: Dict[str, Any], clock: Clock) -> List[dict]:
     if worker.is_alive():
         raise ReachError(TIMEOUT, f"backend did not answer within {budget:.0f}s")
     if "error" in box:
-        raise box["error"]
+        # A backend can call sys.exit(). Only exits in the caller should stop dispatch.
+        raise classify(box["error"])
     return list(box.get("items") or [])
 
 
@@ -267,7 +268,7 @@ def run_action(
                     paced = True
                 try:
                     items = _call_with_deadline(getattr(channel, method_name), clean, clock)
-                except BaseException as exc:  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001
                     err = classify(exc)
                     attempts.append({"backend": label, "result": err.code, "message": err.message})
                     errors.append(err)

@@ -2,6 +2,7 @@
 """Unified entry: backend fallback, error selection, JSON contract, routing, parsers."""
 
 import json
+import threading
 import time
 import urllib.error
 
@@ -13,7 +14,7 @@ from agent_reach.channels.v2ex import _parse_topic_id
 from agent_reach.channels.web import _parse_exa_text
 from agent_reach.channels.youtube import vtt_to_text
 from agent_reach.runtime import cli as unified
-from agent_reach.runtime.dispatch import run_action
+from agent_reach.runtime.dispatch import backend_pause, run_action
 from agent_reach.runtime.result import ReachError, classify
 
 
@@ -137,6 +138,31 @@ def test_hung_backend_is_abandoned_at_the_deadline():
     assert time.monotonic() - started < 3
     assert out["ok"] is False
     assert out["error"]["code"] == "TIMEOUT"
+
+
+def test_interrupt_while_waiting_does_not_retry_or_pause_the_backend(monkeypatch):
+    ch = FakeChannel()
+    join = threading.Thread.join
+
+    def interrupt_wait(worker, timeout=None):
+        join(worker, timeout)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(threading.Thread, "join", interrupt_wait)
+    with pytest.raises(KeyboardInterrupt):
+        run_action(ch, "search", {"query": "q"})
+
+    assert [name for name, _ in ch.calls] == ["first"]
+    assert backend_pause(ch, "search", "first") is None
+
+
+def test_exit_in_worker_still_allows_fallback():
+    def exit_backend(**kw):
+        raise SystemExit(1)
+
+    out = run_action(FakeChannel(first=exit_backend), "search", {"query": "q"})
+    assert out["backend"] == "second"
+    assert out["meta"]["attempts"][0]["result"] == "UPSTREAM_BROKEN"
 
 
 def test_unexpected_exception_becomes_upstream_broken():
