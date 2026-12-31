@@ -16,7 +16,7 @@ import subprocess
 import urllib.error
 from typing import Any, Optional
 
-from agent_reach.utils.text import scrub_url_credentials
+from agent_reach.utils.text import scrub_url_credentials, strip_hidden_text
 
 SCHEMA_VERSION = 1
 
@@ -113,6 +113,18 @@ def unix_to_iso(value: Any) -> Optional[str]:
     return _dt.datetime.fromtimestamp(seconds, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _strip_hidden(value: Any) -> Any:
+    if isinstance(value, str):
+        return strip_hidden_text(value)
+    if isinstance(value, dict):
+        return {key: _strip_hidden(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_strip_hidden(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_strip_hidden(item) for item in value)
+    return value
+
+
 def envelope(
     *,
     channel: Optional[str],
@@ -124,14 +136,19 @@ def envelope(
     error: Optional[ReachError] = None,
 ) -> dict:
     """Build the unified output object."""
+    found = list(items or []) if error is None else []
+    clean = _strip_hidden(found)
+    meta: dict[str, Any] = {"elapsed_ms": elapsed_ms, "attempts": list(attempts or [])}
+    if clean != found:
+        meta["hidden_text_removed"] = True
     return {
         "schema_version": SCHEMA_VERSION,
         "ok": error is None,
         "channel": channel,
         "action": action,
         "backend": backend if error is None else None,
-        "items": list(items or []) if error is None else [],
-        "meta": {"elapsed_ms": elapsed_ms, "attempts": list(attempts or [])},
+        "items": clean,
+        "meta": meta,
         "error": None
         if error is None
         else {
