@@ -12,6 +12,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+from concurrent.futures import Future
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -25,6 +27,8 @@ from .result import BAD_INPUT, NEED_SETUP, UPSTREAM_BROKEN, ReachError
 
 REPO = update_notice.REPO
 CHECK_FRESH_SECONDS = 24 * 3600
+#: Channels `check` tests at once; no more than the shared browser serves without queueing (BROWSER_SLOTS).
+CHECK_WORKERS = 4
 
 #: Machine prerequisites a channel may list in `prereqs` (keys of tools.TOOLS).
 #: `add` installs them when the machine has none, without an admin password.
@@ -140,10 +144,54 @@ def browser_login_next(ch) -> str:
 
 # ── checks ──
 
-def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_only: bool = False) -> dict:
-    """Live-test the added channels (or the named ones); persist results in state."""
+def _check_channel(ch, timeout: float, search_only: bool) -> List[dict]:
+    """Live-test one channel, one request at a time."""
     from .dispatch import run_action
 
+    results = []
+    for action in ch.actions:
+        if action.live_test is None or (search_only and action.name not in {"search", "jobs"}):
+            continue
+        # Search acceptance exercises the same route as an agent command, once.
+        backends = [(None, None)] if search_only else action.backends
+        for label, _ in backends:
+            out = run_action(ch, action.name, dict(action.live_test), timeout=timeout, only_backend=label)
+            label = out.get("backend") or label or (out["meta"]["attempts"][-1]["backend"] if out["meta"]["attempts"] else None)
+            passed = bool(out["ok"] and out["items"])
+            err = out["error"] or (None if passed else {"code": "EMPTY", "message": "succeeded but returned no items"})
+            results.append({
+                "channel": ch.name, "action": action.name, "backend": label, "passed": passed,
+                "verified": bool(passed and out["items"]),
+                "elapsed_ms": out["meta"]["elapsed_ms"],
+                "error": err and {"code": err["code"], "message": err["message"]},
+                "item_count": len(out["items"]), "attempts": out["meta"]["attempts"],
+                "access": out["meta"].get("access"),
+            })
+            if err and err["code"] in {"PLATFORM_BLOCKED", "RATE_LIMITED", "NEED_LOGIN"}:
+                break
+    return results
+
+
+def _check_side_by_side(selected: list, timeout: float, search_only: bool) -> List[dict]:
+    """Results of every channel in the given order, testing up to CHECK_WORKERS channels at once."""
+    slots = threading.Semaphore(CHECK_WORKERS)
+    done: List[Future] = [Future() for _ in selected]
+
+    def work(ch, future: Future) -> None:
+        with slots:
+            try:
+                future.set_result(_check_channel(ch, timeout, search_only))
+            except BaseException as exc:  # noqa: BLE001 - raised again by future.result()
+                future.set_exception(exc)
+
+    # Daemon threads, not ThreadPoolExecutor: Ctrl+C must not wait for the requests still running.
+    for ch, future in zip(selected, done):
+        threading.Thread(target=work, args=(ch, future), daemon=True).start()
+    return [row for future in done for row in future.result()]
+
+
+def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_only: bool = False) -> dict:
+    """Live-test the added channels (or the named ones); persist results in state."""
     selected = _channels()
     if names:
         unknown = set(names) - {c.name for c in selected}
@@ -156,28 +204,7 @@ def run_checks(names: Optional[List[str]] = None, timeout: float = 60.0, search_
     import math
     if not math.isfinite(timeout) or timeout <= 0:
         raise ReachError(BAD_INPUT, "timeout must be finite and positive")
-    results = []
-    for ch in selected:
-        for action in ch.actions:
-            if action.live_test is None or (search_only and action.name not in {"search", "jobs"}):
-                continue
-            # Search acceptance exercises the same route as an agent command, once.
-            backends = [(None, None)] if search_only else action.backends
-            for label, _ in backends:
-                out = run_action(ch, action.name, dict(action.live_test), timeout=timeout, only_backend=label)
-                label = out.get("backend") or label or (out["meta"]["attempts"][-1]["backend"] if out["meta"]["attempts"] else None)
-                passed = bool(out["ok"] and out["items"])
-                err = out["error"] or (None if passed else {"code": "EMPTY", "message": "succeeded but returned no items"})
-                results.append({
-                    "channel": ch.name, "action": action.name, "backend": label, "passed": passed,
-                    "verified": bool(passed and out["items"]),
-                    "elapsed_ms": out["meta"]["elapsed_ms"],
-                    "error": err and {"code": err["code"], "message": err["message"]},
-                    "item_count": len(out["items"]), "attempts": out["meta"]["attempts"],
-                    "access": out["meta"].get("access"),
-                })
-                if err and err["code"] in {"PLATFORM_BLOCKED", "RATE_LIMITED", "NEED_LOGIN"}:
-                    break
+    results = _check_side_by_side(selected, timeout, search_only)
     by_action: Dict[tuple, bool] = {}
     codes: Dict[tuple, str] = {}
     for r in results:
