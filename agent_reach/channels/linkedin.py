@@ -31,7 +31,7 @@ class LinkedInChannel(OpenCLISiteChannel):
         args = ["search", query, "--limit", str(limit)]
         if location:
             args += ["--location", location]
-        return self._opencli(args, timeout)[:limit]
+        return self._opencli(args, timeout, allow_empty=True)[:limit]
 
     def _read(self, *, target, timeout):
         if not host_matches(str(target), "linkedin.com"):

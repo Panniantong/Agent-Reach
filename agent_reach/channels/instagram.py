@@ -47,7 +47,7 @@ class InstagramChannel(OpenCLISiteChannel):
     )
 
     def _opencli_search(self, *, query: str, limit: int, timeout: float) -> list:
-        return self._opencli(["search", query, "--limit", str(limit)], timeout)[:limit]
+        return self._opencli(["search", query, "--limit", str(limit)], timeout, allow_empty=True)[:limit]
 
     def _opencli_profile(self, *, username: str, timeout: float) -> list:
         return self._opencli(["profile", username], timeout, empty_is_error=False)[:1]

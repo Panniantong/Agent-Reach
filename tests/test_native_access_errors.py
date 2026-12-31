@@ -123,6 +123,41 @@ def test_instagram_failure_without_a_session_cookie_asks_for_login(monkeypatch, 
     assert exc.value.code == code
 
 
+
+@pytest.mark.parametrize("jar", [
+    {"cookies": [{"name": "sessionid", "domain": ".instagram.com"}]},
+    None,  # unreadable cookies are no proof of a logout
+])
+def test_instagram_search_with_no_matches_returns_empty(monkeypatch, jar):
+    from agent_reach.channels import _opencli_site, instagram
+    from agent_reach.runtime import browser, cdp
+    monkeypatch.setattr(_opencli_site, "opencli_call", lambda *a, **k: {"ok": True, "data": []})
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(cdp, "call", lambda method, *a, **k: jar)
+    assert instagram.InstagramChannel()._opencli_search(query="zqxvkwjplmtr83719", limit=2, timeout=5) == []
+
+
+def test_instagram_empty_search_without_a_session_cookie_asks_for_login(monkeypatch):
+    from agent_reach.channels import _opencli_site, instagram
+    from agent_reach.runtime import browser, cdp
+    monkeypatch.setattr(_opencli_site, "opencli_call", lambda *a, **k: {"ok": True, "data": []})
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(cdp, "call", lambda method, *a, **k: {"cookies": []})
+    with pytest.raises(ReachError) as exc:
+        instagram.InstagramChannel()._opencli_search(query="nasa", limit=2, timeout=5)
+    assert exc.value.code == "NEED_LOGIN"
+
+
+def test_facebook_and_linkedin_searches_with_no_matches_return_empty(monkeypatch):
+    from agent_reach.channels import _opencli_site, facebook, linkedin
+    from agent_reach.runtime import browser, cdp
+    monkeypatch.setattr(_opencli_site, "opencli_call", lambda *a, **k: {"ok": True, "data": []})
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(cdp, "call", lambda method, *a, **k: {
+        "cookies": [{"name": "li_at", "domain": ".linkedin.com"}]})
+    assert facebook.FacebookChannel()._opencli_search(query="zqxvkwjplmtr83719", limit=2, timeout=5) == []
+    assert linkedin.LinkedInChannel()._jobs(query="zqxvkwjplmtr83719", location=None, limit=2, timeout=5) == []
+
 @pytest.mark.parametrize('backend', ['github-api', 'gh'])
 def test_github_repository_without_readme_keeps_metadata(monkeypatch, backend):
     repository = {
