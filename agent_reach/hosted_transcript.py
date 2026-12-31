@@ -36,6 +36,14 @@ def _data(body: dict) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _join_cues(cues: object) -> str:
+    """Plain text from a list of `{"text": ...}` cues, in order."""
+    if not isinstance(cues, list):
+        return ""
+    texts = (cue.get("text") for cue in cues if isinstance(cue, dict))
+    return " ".join(text.strip() for text in texts if isinstance(text, str) and text.strip())
+
+
 # To add a provider: an endpoint, how to build its query from a video link and
 # a language code, and how to read the transcript (and title) from its JSON.
 # Every provider is called with `Authorization: Bearer <key>`.
@@ -46,14 +54,24 @@ PROVIDERS: Dict[str, dict] = {
         "text": lambda body: _data(body).get("transcript"),
         "title": lambda body: _data(body).get("title"),
     },
+    "transcriptfeed": {
+        "endpoint": "https://transcriptfeed.com/v1/youtube/transcript",
+        "query": lambda video_url, lang: {"video": video_url, "lang": lang, "format": "json"},
+        "text": lambda body: _join_cues(body.get("segments")),
+        "title": lambda body: body.get("title"),
+    },
 }
 
 
 def _provider_message(resp: requests.Response) -> str:
+    """The provider's own words, from `{"message": ...}` or `{"error": {"message": ...}}`."""
     try:
-        message = resp.json().get("message")
-    except (ValueError, AttributeError):
-        message = None
+        body = resp.json()
+    except ValueError:
+        body = None
+    body = body if isinstance(body, dict) else {}
+    error = body.get("error")
+    message = body.get("message") or (error.get("message") if isinstance(error, dict) else None)
     return str(message)[:_MAX_PROVIDER_MESSAGE_CHARS] if message else f"HTTP {resp.status_code}"
 
 
