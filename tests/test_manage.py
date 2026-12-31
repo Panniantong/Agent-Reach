@@ -769,6 +769,20 @@ def test_configure_browser_port_moves_the_dedicated_browser(env, monkeypatch):
     assert stopped, "our browser on the old port is closed so it reopens on the new one"
     assert browser.configured_port() == 9333
 
+    # An orphaned Reach browser (watcher gone, profile pid present) is also closed on port change.
+    stopped.clear()
+    monkeypatch.setattr(browser, "watcher_running", lambda: False)
+    monkeypatch.setattr(browser, "is_running", lambda: True)
+    monkeypatch.setattr(browser, "_profile_pids", lambda: [4321])
+    manage.configure("browser-port", "9334")
+    assert stopped
+
+    # An unrelated browser on the old port is never touched.
+    stopped.clear()
+    monkeypatch.setattr(browser, "_profile_pids", lambda: [])
+    manage.configure("browser-port", "9335")
+    assert not stopped
+
 
 def test_browser_port_change_lifts_pauses_for_browser_channels_only(env, monkeypatch):
     from agent_reach.runtime import browser
