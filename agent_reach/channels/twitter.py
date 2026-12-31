@@ -30,7 +30,8 @@ _UA = "agent-reach/1.0"
 _SYNDICATION_URL = "https://cdn.syndication.twimg.com/tweet-result"
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 # /<user>/status/<id>, /i/status/<id>, /i/web/status/<id>; also the old /statuses/ form.
-_STATUS_PATH_RE = re.compile(r"^/(?:i/web|i|[A-Za-z0-9_]{1,50})/status(?:es)?/(\d{1,25})(?:/|$)")
+_TWEET_ID = r"[0-9]{1,25}"
+_STATUS_PATH_RE = re.compile(rf"^/(?:i/web|i|[A-Za-z0-9_]{{1,50}})/status(?:es)?/({_TWEET_ID})(?:/|$)")
 
 
 def _x(args, timeout: float) -> list:
@@ -51,7 +52,7 @@ def _status_id(url: str) -> Optional[str]:
 def _tweet_id(target: str) -> str:
     """Accept a bare tweet id or a status link (including /photo/1, /video/1 and query strings)."""
     t = str(target).strip()
-    if t.isdigit():
+    if re.fullmatch(_TWEET_ID, t):
         return t
     tweet_id = _status_id(t)
     if tweet_id:
@@ -130,6 +131,8 @@ def _get_syndication(tweet_id: str, timeout: float) -> dict:
     if data.get("__typename") == "TweetTombstone":
         # Age-restricted or otherwise withheld from embeds; another reader may still see it.
         raise ReachError(UPSTREAM_BROKEN, "X does not allow this tweet to be embedded")
+    if not isinstance(data.get("text"), str):
+        raise ReachError(UPSTREAM_BROKEN, "X embed endpoint returned an invalid tweet")
     return data
 
 
@@ -277,7 +280,7 @@ class TwitterChannel(Channel):
         from .web import WebChannel
 
         url = str(target).strip()
-        if url.isdigit():
+        if re.fullmatch(_TWEET_ID, url):
             url = f"https://x.com/i/status/{url}"
         return WebChannel()._jina_read(target=url, timeout=timeout)
 

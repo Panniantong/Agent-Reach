@@ -72,6 +72,7 @@ def test_can_handle_tweet_links(url):
     "https://x.com/NASA",  # profiles stay with the Web channel's reader
     "https://x.com/search?q=nasa",
     "https://x.com/NASA/status/",
+    "https://x.com/NASA/status/１２３",
     "https://x.com.evil.test/NASA/status/1",
     "https://example.com/NASA/status/1",
 ])
@@ -88,9 +89,10 @@ def test_tweet_id_parsing(target, expected):
     assert tw._tweet_id(target) == expected
 
 
-def test_read_rejects_profile_links_before_any_request():
+@pytest.mark.parametrize("target", ["https://x.com/NASA", "²", "1" * 26])
+def test_read_rejects_invalid_targets_before_any_request(target):
     with patch.object(tw.urllib.request, "urlopen") as urlopen:
-        out = run_action(TwitterChannel(), "read", {"target": "https://x.com/NASA"})
+        out = run_action(TwitterChannel(), "read", {"target": target})
     assert out["ok"] is False and out["error"]["code"] == BAD_INPUT
     urlopen.assert_not_called()
 
@@ -163,6 +165,7 @@ def test_missing_tweet_is_not_found_and_skips_jina():
     HTTPError("u", 503, "Unavailable", {}, None),
     None,  # tombstone
     b"",   # empty body
+    {"error": "tweet unavailable"},
 ])
 def test_embed_failures_fall_back_to_jina(failure):
     if isinstance(failure, HTTPError):
