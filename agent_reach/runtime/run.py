@@ -163,7 +163,7 @@ def http_request(
     with urllib.request.urlopen(req, timeout=max(timeout, 0.1)) as resp:
         body = resp.read(max_bytes + 1)
         declared = getattr(resp, "headers", {}).get("Content-Length", "")
-        if isinstance(declared, str) and declared.strip().isdigit() and len(body) <= max_bytes:
+        if isinstance(declared, str) and declared.isascii() and declared.strip().isdigit() and len(body) <= max_bytes:
             expected = int(declared)
             if len(body) < expected:
                 # A bounded read can silently return a short body on early EOF.
