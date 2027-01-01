@@ -908,3 +908,21 @@ def test_update_reports_failed_new_copy_before_removing_old_install(
     assert "installed" in report["error"]["message"]
     assert "setup" in report["error"]["hint"] or "sync-only" in report["error"]["hint"]
     assert not any("uninstall" in cmd for cmd in calls), "keep the old copy until new setup succeeds"
+
+
+def test_configure_proxy_rejects_invalid_urls_and_can_clear(env):
+    import pytest
+    from agent_reach.config import Config
+    from agent_reach.runtime import manage
+    from agent_reach.runtime.result import BAD_INPUT, ReachError
+
+    for bad in ("not-a-url", "http://", "none", "ftp://127.0.0.1:21"):
+        with pytest.raises(ReachError) as exc:
+            manage.configure("proxy", bad)
+        assert exc.value.code == BAD_INPUT
+
+    assert manage.configure("proxy", "http://127.0.0.1:7890") == {"key": "proxy", "saved": True}
+    assert Config().get("proxy") == "http://127.0.0.1:7890"
+    assert manage.configure("proxy", "socks5://user:pass@host:1080")["saved"] is True
+    assert manage.configure("proxy", "") == {"key": "proxy", "cleared": True}
+    assert Config().get("proxy") in (None, "")
