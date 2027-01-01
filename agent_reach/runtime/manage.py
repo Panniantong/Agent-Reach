@@ -1016,13 +1016,29 @@ CONFIG_KEYS = {"groq-key": "groq_api_key", "openai-key": "openai_api_key", "prox
 }
 
 
-def configure(key: str, value: str) -> dict:
+PROXY_SCHEMES = {"http", "https", "socks5", "socks5h"}
+
+
+def valid_proxy(value: str) -> bool:
+    try:
+        u = urlparse(value)
+        return u.scheme in PROXY_SCHEMES and bool(u.hostname) and (u.port is None or 1 <= u.port <= 65535)
+    except ValueError:
+        return False
+
+
+def configure(key: str, value: str, clear: bool = False) -> dict:
     from agent_reach.config import Config
 
     if key not in CONFIG_KEYS:
         raise ReachError(BAD_INPUT, f"unknown key: {key}; valid: {', '.join(CONFIG_KEYS)}")
+    if clear:
+        Config().delete(CONFIG_KEYS[key])
+        return {"key": key, "cleared": True}
     if not value:
         raise ReachError(BAD_INPUT, "empty value")
+    if key == "proxy" and not valid_proxy(value):
+        raise ReachError(BAD_INPUT, "proxy must be a URL like http://127.0.0.1:7890 or socks5://user:pass@host:port (clear with: agent-reach configure proxy --clear)")
     if key == "browser-port":
         if not (value.isascii() and value.isdigit()) or not 1024 <= int(value) <= 65535:
             raise ReachError(BAD_INPUT, "browser-port must be a number from 1024 to 65535")

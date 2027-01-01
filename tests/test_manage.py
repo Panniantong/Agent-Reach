@@ -908,3 +908,14 @@ def test_update_reports_failed_new_copy_before_removing_old_install(
     assert "installed" in report["error"]["message"]
     assert "setup" in report["error"]["hint"] or "sync-only" in report["error"]["hint"]
     assert not any("uninstall" in cmd for cmd in calls), "keep the old copy until new setup succeeds"
+
+
+def test_configure_proxy_validates_and_clears(env):
+    from agent_reach.config import Config
+    for bad in ("not-a-url", "http://", "none", "ftp://host:21", "http://host:99999"):
+        with pytest.raises(ReachError):
+            manage.configure("proxy", bad)
+    manage.configure("proxy", "socks5://user:pass@127.0.0.1:1080")
+    assert Config(read_only=True).get("proxy") == "socks5://user:pass@127.0.0.1:1080"
+    assert manage.configure("proxy", "", clear=True) == {"key": "proxy", "cleared": True}
+    assert Config(read_only=True).get("proxy") is None
