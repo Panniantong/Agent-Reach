@@ -346,6 +346,7 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
         parser.add_argument("key")
         parser.add_argument("value", nargs="?")
         parser.add_argument("--stdin", action="store_true")
+        parser.add_argument("--clear", action="store_true")
     try:
         ns = parser.parse_args(list(args))
     except _ArgError as exc:
@@ -388,7 +389,7 @@ def _cmd_management(head: str, args: Sequence[str]) -> int:
             import getpass
 
             value = getpass.getpass(f"{ns.key}: ").strip()
-        return _mgmt(head, manage.configure, ns.key, value or "")
+        return _mgmt(head, manage.configure, ns.key, value or "", clear=ns.clear)
     return _mgmt(head, lambda: {"version": __version__, "install_method": manage.install_method()})
 
 
@@ -410,7 +411,11 @@ def _apply_saved_proxy() -> None:
     except Exception:  # noqa: BLE001
         return
     if proxy:
-        os.environ["HTTPS_PROXY"] = os.environ["HTTP_PROXY"] = str(proxy)
+        from .manage import valid_proxy
+        if valid_proxy(str(proxy)):
+            os.environ["HTTPS_PROXY"] = os.environ["HTTP_PROXY"] = str(proxy)
+        # Invalid saved proxy: ignore it instead of breaking every network command;
+        # user can fix/clear via `agent-reach configure proxy <url>|--clear`.
 
 
 def _login_info(ch: Channel):
