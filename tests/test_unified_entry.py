@@ -358,6 +358,80 @@ def test_github_read_rejects_dot_only_target_before_fetching():
     assert calls == []
 
 
+def test_github_read_pages_comments_and_marks_truncation():
+    """#1140: comments must paginate past 50 and expose merged/created_at/association."""
+    from urllib.parse import parse_qs, urlparse
+    calls = []
+
+    def fake_get(path, timeout, accept="x"):
+        calls.append(path)
+        if "/comments?" not in path:
+            return json.dumps({
+                "title": "A merged PR",
+                "html_url": "https://github.com/o/r/pull/42",
+                "state": "closed",
+                "state_reason": "completed",
+                "closed_at": "2026-12-01T00:00:00Z",
+                "created_at": "2026-11-01T00:00:00Z",
+                "user": {"login": "alice"},
+                "body": "body",
+                "comments": 250,
+                "labels": [],
+                "pull_request": {"merged_at": "2026-12-02T00:00:00Z"},
+            }).encode()
+        page = int(parse_qs(urlparse(path).query)["page"][0])
+        if page == 1:
+            batch = [{"user": {"login": "bob"}, "body": "p1",
+                      "created_at": "2026-11-02T00:00:00Z",
+                      "author_association": "MEMBER"}] * 100
+        elif page == 2:
+            batch = [{"user": {"login": "carol"}, "body": "p2",
+                      "created_at": "2026-11-03T00:00:00Z",
+                      "author_association": "OWNER"}] * 100
+        else:
+            batch = []
+        return json.dumps(batch).encode()
+
+    [item] = GitHubChannel._read(fake_get, "o/r/pull/42", 10.0)
+    # page 3 returned empty — pagination stops there
+    assert sum("/comments?" in c for c in calls) == 3
+    raw = item["raw"]
+    assert raw["merged"] is True
+    assert raw["merged_at"] == "2026-12-02T00:00:00Z"
+    assert raw["state_reason"] == "completed"
+    assert raw["closed_at"] == "2026-12-01T00:00:00Z"
+    # comment_items carries author, created_at, author_association
+    assert raw["comment_items"][0] == {
+        "author": "bob", "created_at": "2026-11-02T00:00:00Z", "author_association": "MEMBER",
+    }
+    assert len(raw["comment_items"]) == 200
+    # Not truncated because page 3 returned empty before hitting the cap
+    assert "comments_truncated" not in raw
+
+
+def test_github_read_marks_truncation_when_page_cap_hit():
+    """When every page is full, the last page hits the cap and we flag truncation."""
+    calls = []
+
+    def fake_get(path, timeout, accept="x"):
+        calls.append(path)
+        if "/comments?" not in path:
+            return json.dumps({
+                "title": "issue", "html_url": "u", "state": "open", "created_at": "t",
+                "user": {"login": "x"}, "body": "", "comments": 10_000, "labels": [],
+            }).encode()
+        return json.dumps([{"user": {"login": "y"}, "body": "c", "created_at": "t",
+                            "author_association": "CONTRIBUTOR"}] * 100).encode()
+
+    [item] = GitHubChannel._read(fake_get, "o/r/issues/99", 5.0)
+    # 10 pages requested (the cap), every one returned a full batch
+    assert sum("/comments?" in c for c in calls) == 10
+    raw = item["raw"]
+    assert raw["comments_truncated"] is True
+    assert raw["comments_fetched"] == 1000
+    assert "truncated" in item["text"]
+
+
 def test_v2ex_topic_id_forms():
     assert _parse_topic_id("1000") == 1000
     assert _parse_topic_id("https://www.v2ex.com/t/1000#reply3") == 1000
