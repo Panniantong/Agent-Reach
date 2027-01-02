@@ -28,6 +28,11 @@ _TARGET_RE = re.compile(
     r"(?:/(?:issues|pull)/(\d+))?/?(?:[?#].*)?$"
 )
 _README_MAX_CHARS = 50_000
+# Cap comment pagination so a single issue read cannot loop forever. GitHub's
+# own UI shows ~500 comments before it starts truncating; 10 pages × 100 is
+# well above that and still small.
+_COMMENT_PAGE_SIZE = 100
+_COMMENT_MAX_PAGES = 10
 
 _GH_READ_ONLY_ENV = {
     # gh 2.92 creates ~/.local/state/gh/device-id even for `--version` unless
@@ -157,6 +162,25 @@ class GitHubChannel(Channel):
         return [_repo_item(r) for r in data.get("items", [])[:limit]]
 
     @staticmethod
+    def _read_all_comments(get, owner: str, repo: str, number: int, timeout: float) -> tuple[list, bool]:
+        """Page through every comment on an issue/PR. Returns (comments, truncated)."""
+        comments: list = []
+        truncated = False
+        per_page_timeout = timeout / 2
+        for page in range(1, _COMMENT_MAX_PAGES + 1):
+            path = (
+                f"/repos/{owner}/{repo}/issues/{number}/comments"
+                f"?per_page={_COMMENT_PAGE_SIZE}&page={page}"
+            )
+            batch = json.loads(get(path, per_page_timeout))
+            comments.extend(batch)
+            if len(batch) < _COMMENT_PAGE_SIZE:
+                return comments, truncated
+            if page == _COMMENT_MAX_PAGES:
+                truncated = True
+        return comments, truncated
+
+    @staticmethod
     def _read(get, target: str, timeout: float) -> list:
         owner, repo, number = _parse_target(target)
         if number is None:
@@ -170,10 +194,39 @@ class GitHubChannel(Channel):
                 readme_text = None
             return [_repo_item(info, readme_text)]
         issue = json.loads(get(f"/repos/{owner}/{repo}/issues/{number}", timeout / 2))
-        comments = json.loads(get(f"/repos/{owner}/{repo}/issues/{number}/comments?per_page=50", timeout / 2))
+        comments, truncated = GitHubChannel._read_all_comments(get, owner, repo, number, timeout)
         parts = [issue.get("body") or ""]
         for c in comments:
-            parts.append(f"\n@{(c.get('user') or {}).get('login', '')}: {c.get('body') or ''}")
+            author = (c.get("user") or {}).get("login", "")
+            at = c.get("created_at") or ""
+            stamp = f" [{at}]" if at else ""
+            parts.append(f"\n@{author}{stamp}: {c.get('body') or ''}")
+        if truncated:
+            parts.append(f"\n… (truncated: only the first {len(comments)} of "
+                         f"{issue.get('comments', len(comments))} comments were fetched)")
+        pr = issue.get("pull_request") or {}
+        raw = {
+            "state": issue.get("state"),
+            "state_reason": issue.get("state_reason"),
+            "labels": [lb.get("name") for lb in issue.get("labels", [])],
+            "comments": issue.get("comments"),
+            "is_pull_request": "pull_request" in issue,
+            "closed_at": issue.get("closed_at"),
+        }
+        if "pull_request" in issue:
+            raw["merged"] = bool(pr.get("merged_at"))
+            raw["merged_at"] = pr.get("merged_at")
+        if truncated:
+            raw["comments_truncated"] = True
+            raw["comments_fetched"] = len(comments)
+        raw["comment_items"] = [
+            {
+                "author": (c.get("user") or {}).get("login"),
+                "created_at": c.get("created_at"),
+                "author_association": c.get("author_association"),
+            }
+            for c in comments
+        ]
         return [
             make_item(
                 title=issue.get("title"),
@@ -181,12 +234,7 @@ class GitHubChannel(Channel):
                 author=(issue.get("user") or {}).get("login"),
                 published_at=issue.get("created_at"),
                 text="\n".join(parts).strip(),
-                raw={
-                    "state": issue.get("state"),
-                    "labels": [lb.get("name") for lb in issue.get("labels", [])],
-                    "comments": issue.get("comments"),
-                    "is_pull_request": "pull_request" in issue,
-                },
+                raw=raw,
             )
         ]
 
