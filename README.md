@@ -97,7 +97,7 @@
 | **怎么跑** | 装在你自己电脑上 | 由 Agent Reach 作者团队托管运行 |
 | **平台覆盖** | 14 个渠道（见下表） | 包含主流平台，另支持抖音、TikTok、微信公众号/视频号等 60+ 数据源（[完整清单](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)） |
 | **账号与隐私** | 只读不发帖；登录态只留本机，不上传、不读密码库 | **完全不碰你的任何平台账号** |
-| **费用** | 完全免费（MIT 开源） | 按量计费、无订阅，按需充值且余额长期有效；只在调用成功时扣费，空结果、报错及 24 小时缓存复用均免费（[计费说明](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)） |
+| **费用** | 完全免费（MIT 开源） | 按用量计费，无订阅，余额长期有效。跨平台趋势扫描只有部分平台返回结果时也可能收费。请核对[扫描费率](https://agent-reach.ai/zh/pricing)与实际账单。（[计费说明](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)） |
 
 ### 1. 用免费开源版（推荐本机 Agent）
 
@@ -118,6 +118,8 @@
 ```
 
 > 用的是 **ChatGPT / Claude 网页或 App** 等不支持自动改配置的客户端？在平台的「连接器 / Apps」设置里手动添加远程 MCP 地址 `https://agent-reach.ai/mcp/` 并完成 OAuth 授权即可，详见[网页版 Agent 接入指南](https://agent-reach.ai/zh/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web)（也支持 HTTP API Key）。
+
+[用 Claude 对照小红书和 YouTube](docs/rednote-mcp.zh.md) · 免费查看两个平台支持的操作，再核对[买家退货案例](https://agent-reach.ai/zh/platforms/xiaohongshu?utm_source=github&utm_medium=readme&utm_content=rednote_proof#sample-evidence)的原帖与可见回复。
 
 <details>
 <summary>支持哪些 Personal Agent？（点击展开完整已核实名单）</summary>

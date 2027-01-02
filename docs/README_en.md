@@ -97,7 +97,7 @@ Once connected, you don't need to remember any commands — just ask your AI in 
 | **Where it runs** | On your own computer | Hosted and operated by the Agent Reach team |
 | **Platforms** | 14 channels (see table below) | Covers mainstream platforms plus TikTok, Douyin, WeChat Official Accounts & Channels, and 60+ sources ([full list](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
 | **Accounts & privacy** | Read-only; logins stay on your machine, never uploaded, password managers never touched | **Never touches any of your platform accounts** |
-| **Pricing** | Free forever (MIT open source) | Pay-as-you-go, no subscription; credits never expire, charged only on successful calls — empty results, errors, and 24-hour cache hits are free ([billing & pricing](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
+| **Pricing** | Free forever (MIT open source) | Pay per use, with no subscription. Credits never expire. A cross-platform trend scan can incur a charge even if only some platforms return results. Check the [scan rates](https://agent-reach.ai/pricing) and your receipt. ([Billing details](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
 
 ### 1. Free Open Source (recommended for local agents)
 
@@ -118,6 +118,8 @@ Set up Agent Reach Cloud using https://agent-reach.ai/llms.txt?utm_source=github
 ```
 
 > Using **ChatGPT** or **Claude** on web/mobile where the AI can't edit settings automatically? Add the remote MCP URL `https://agent-reach.ai/mcp/` manually in your app's Connectors / Apps settings and approve via OAuth — see the [Web Agents OAuth guide](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web) (HTTP API keys are also supported).
+
+[Compare RedNote and YouTube in Claude](rednote-mcp.md). Check supported operations for free, then trace a [buyer's return decision](https://agent-reach.ai/platforms/xiaohongshu?utm_source=github&utm_medium=readme&utm_content=rednote_proof#sample-evidence) to the original post and visible replies.
 
 <details>
 <summary>Which personal agents are supported? (Click for the full verified list)</summary>
