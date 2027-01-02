@@ -9,7 +9,7 @@
 
 <p align="center">
   أداة مجانية مفتوحة المصدر تعمل مع Claude Code وCodex وCursor وOpenClaw على جهازك.<br>
-  هل تستخدم ChatGPT أو Claude؟ جرّب <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent&nbsp;Reach&nbsp;Cloud</a> بلا تثبيت إذا كان تطبيقك يدعم خوادم MCP البعيدة.
+  هل تستخدم ChatGPT أو Claude؟ جرّب <a href="https://agent-reach.ai/ar?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent&nbsp;Reach&nbsp;Cloud</a> بلا تثبيت إذا كان تطبيقك يدعم خوادم MCP البعيدة.
 </p>
 
 <p align="center" dir="ltr">
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="#التثبيت-المحلي-المجاني">التثبيت المحلي المجاني</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">النسخة السحابية</a>
+  <a href="#التثبيت-المحلي-المجاني">التثبيت المحلي المجاني</a> · <a href="https://agent-reach.ai/ar?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">النسخة السحابية</a>
 </p>
 
 <p align="center" dir="ltr">
@@ -93,13 +93,13 @@
 
 ## طريقتان لاستخدام Agent Reach
 
-| | النسخة مفتوحة المصدر (هذا المستودع) | الخدمة السحابية الرسمية [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=two_ways) |
+| | النسخة مفتوحة المصدر (هذا المستودع) | الخدمة السحابية الرسمية [Agent Reach Cloud](https://agent-reach.ai/ar?utm_source=github&utm_medium=readme&utm_content=two_ways) |
 |---|---|---|
 | **متى تختارها؟** | إذا كان وكيلك يملك صلاحية تنفيذ الأوامر على جهازك ولا تمانع استخدام حساباتك لتسجيل الدخول | إذا كان تطبيقك يدعم الاتصال بخوادم MCP عن بُعد وتفضّل العمل من دون تثبيت برامج أو إدارة حسابات إضافية |
 | **مكان التشغيل** | على جهازك | يتولى فريق Agent Reach استضافة الخدمة وتشغيلها |
-| **المنصات** | 14 قناة موضّحة في الجدول أدناه | أكثر من 60 مصدرًا للبيانات، تشمل المنصات الرئيسية وTikTok وDouyin وحسابات WeChat الرسمية وقنواته ([القائمة الكاملة](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
+| **المنصات** | 14 قناة موضّحة في الجدول أدناه | أكثر من 60 مصدرًا للبيانات، تشمل المنصات الرئيسية وTikTok وDouyin وحسابات WeChat الرسمية وقنواته ([القائمة الكاملة](https://agent-reach.ai/ar/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
 | **الحسابات والخصوصية** | للقراءة فقط. تبقى بيانات الجلسات على جهازك، ولا يطّلع Agent Reach على كلمات المرور المحفوظة في المتصفح | **لا تستخدم الخدمة أيًا من حساباتك على المنصات** |
-| **التكلفة** | النسخة مفتوحة المصدر مجانية بترخيص MIT. قد تفرض خدمات خارجية رسومًا على الطلبات التي تُرسل باستخدام مفاتيح API الخاصة بها | تدفع حسب الاستخدام من دون اشتراك، ولا تنتهي صلاحية الرصيد. تُحتسب الطلبات الناجحة فقط، ولا رسوم على الأخطاء أو النتائج الفارغة. عند طلب محتوى من منصات التواصل أو مقاطع فيديو، يمكنك إعادة استخدام النتيجة مجانًا إذا كانت متاحة في ذاكرة التخزين المؤقت خلال 24 ساعة ولم تطلب تحديثًا إجباريًا ([الأسعار والفوترة](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
+| **التكلفة** | النسخة مفتوحة المصدر مجانية بترخيص MIT. قد تفرض خدمات خارجية رسومًا على الطلبات التي تُرسل باستخدام مفاتيح API الخاصة بها | تدفع حسب الاستخدام من دون اشتراك، ولا تنتهي صلاحية الرصيد. تُحتسب الطلبات الناجحة فقط، ولا رسوم على الأخطاء أو النتائج الفارغة. عند طلب محتوى من منصات التواصل أو مقاطع فيديو، يمكنك إعادة استخدام النتيجة مجانًا إذا كانت متاحة في ذاكرة التخزين المؤقت خلال 24 ساعة ولم تطلب تحديثًا إجباريًا ([الأسعار والفوترة](https://agent-reach.ai/ar/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
 
 ### النسخة المحلية المجانية مفتوحة المصدر
 
@@ -122,7 +122,7 @@ https://agent-reach.ai/llms.txt?utm_source=github
 افتح صفحة التفويض لأمنح الإذن بنفسي. بعد ذلك، اكتفِ بفحص اتصال الحساب مرة واحدة مجانًا، ولا تُجرِ أي استعلام مدفوع.
 ```
 
-> هل تستخدم **ChatGPT** أو **Claude** على الويب أو الهاتف ولا يستطيع المساعد تعديل الإعدادات تلقائيًا؟ أضف عنوان خادم MCP البعيد <span dir="ltr">`https://agent-reach.ai/mcp/`</span> يدويًا في إعدادات الموصلات أو التطبيقات، ثم امنح الإذن عبر OAuth. راجع [دليل ربط تطبيقات الويب عبر OAuth](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web). ويمكنك أيضًا استخدام مفتاح API عند الاتصال عبر HTTP.
+> هل تستخدم **ChatGPT** أو **Claude** على الويب أو الهاتف ولا يستطيع المساعد تعديل الإعدادات تلقائيًا؟ أضف عنوان خادم MCP البعيد <span dir="ltr">`https://agent-reach.ai/mcp/`</span> يدويًا في إعدادات الموصلات أو التطبيقات، ثم امنح الإذن عبر OAuth. راجع [دليل ربط تطبيقات الويب عبر OAuth](https://agent-reach.ai/ar/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web). ويمكنك أيضًا استخدام مفتاح API عند الاتصال عبر HTTP.
 
 <details>
 <summary>ما التطبيقات والوكلاء المتوافقون مع Agent Reach؟</summary>
@@ -159,7 +159,7 @@ https://agent-reach.ai/llms.txt?utm_source=github
 - **القنوات الاختيارية** يثبّت الوكيل ما تحتاج إليه عند طلبها. جرّب مثلًا «أضف Reddit».
 - **القنوات التجريبية** قد تتوقف عن العمل في أي وقت لأن هذه المنصات تفرض قيودًا أشدّ على الأتمتة.
 
-> هل تحتاج إلى TikTok أو Douyin أو حسابات WeChat الرسمية وقنواته؟ هل تفضّل الاستغناء عن التثبيت المحلي؟ توفّر خدمة [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=platforms) أكثر من 60 مصدرًا للبيانات في السحابة. [اطّلع على القائمة الكاملة](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools).
+> هل تحتاج إلى TikTok أو Douyin أو حسابات WeChat الرسمية وقنواته؟ هل تفضّل الاستغناء عن التثبيت المحلي؟ توفّر خدمة [Agent Reach Cloud](https://agent-reach.ai/ar?utm_source=github&utm_medium=readme&utm_content=platforms) أكثر من 60 مصدرًا للبيانات في السحابة. [اطّلع على القائمة الكاملة](https://agent-reach.ai/ar/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools).
 
 ---
 
@@ -225,7 +225,7 @@ agent-reach read https://www.v2ex.com/t/123   # اختيار القناة من �
 - **للقراءة فقط.** يقتصر عمل Agent Reach على البحث والقراءة. لا ينشر محتوى أو تعليقات، ولا يسجّل إعجابات أو يرسل رسائل.
 - **تبقى بيانات الجلسات على جهازك.** يستخدم Agent Reach متصفحًا مخصّصًا يعمل في الخلفية ولا يمكن الوصول إليه إلا من جهازك. عند فتح موقع لأول مرة، يمكن لـ Agent Reach نسخ ملفات تعريف الارتباط الخاصة بذلك الموقع وحده إذا كان Chrome متصلًا بإضافة OpenCLI وكانت لديك جلسة على الموقع. لا يغيّر إعدادات Chrome ولا يطّلع على كلمات المرور المحفوظة أو جلسات المواقع الأخرى. إذا لم يتصل Chrome بالإضافة، يعتمد Agent Reach على ما لديه من جلسات محفوظة. وعند الحاجة إلى تسجيل الدخول، تُفتح نافذة مخصّصة لتُكمل الخطوات بنفسك. راجع [إعداد الجلسات](../agent_reach/skill/references/sessions.md).
 - **ننصحك باستخدام حساب ثانوي.** قد تكون الجلسة الحالية لحسابك الأساسي، وقد تقيّد بعض المنصات الحسابات المستخدمة في الأتمتة. لتبديل الحساب، اطلب ذلك من وكيلك.
-- **هل تفضّل تجنّب استخدام حساباتك الشخصية؟** يدير فريق Agent Reach خدمة [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=security) من دون الوصول إلى حساباتك على المنصات.
+- **هل تفضّل تجنّب استخدام حساباتك الشخصية؟** يدير فريق Agent Reach خدمة [Agent Reach Cloud](https://agent-reach.ai/ar?utm_source=github&utm_medium=readme&utm_content=security) من دون الوصول إلى حساباتك على المنصات.
 - **لا تلصق مفاتيح API في المحادثة.** لإدخال مفتاح Groq، شغّل <span dir="ltr">`agent-reach configure groq-key`</span> في الطرفية على جهازك.
 
 ### إلغاء التثبيت

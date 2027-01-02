@@ -7,7 +7,7 @@
 
 <p align="center">
   Gratis y de código abierto. Funciona con Claude Code, Codex, Cursor, OpenClaw y otros agentes locales.<br>
-  Si tu versión de ChatGPT o Claude admite MCP remoto, puedes usar <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a> sin instalar nada.
+  Si tu versión de ChatGPT o Claude admite MCP remoto, puedes usar <a href="https://agent-reach.ai/es?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a> sin instalar nada.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="#instalación-local-gratuita">Instalación local gratuita</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Versión en la nube</a>
+  <a href="#instalación-local-gratuita">Instalación local gratuita</a> · <a href="https://agent-reach.ai/es?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">Versión en la nube</a>
 </p>
 
 <p align="center" dir="ltr">
@@ -91,13 +91,13 @@ Con Agent Reach configurado, prueba a pedirle algo así a tu asistente.
 
 ## Dos formas de usar Agent Reach
 
-| | Versión de código abierto (este repositorio) | [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=two_ways) |
+| | Versión de código abierto (este repositorio) | [Agent Reach Cloud](https://agent-reach.ai/es?utm_source=github&utm_medium=readme&utm_content=two_ways) |
 |---|---|---|
 | **Cuál elegir** | Si usas un agente local y puedes iniciar sesión en las plataformas que lo requieran | Si tu agente admite MCP remoto y prefieres no instalar nada ni gestionar cuentas de otras plataformas |
 | **Dónde se ejecuta** | En tu equipo | En los servidores del equipo de Agent Reach |
-| **Cobertura** | 14 canales, incluidos los opcionales y experimentales | Más de 60 fuentes, entre ellas TikTok, Douyin, las cuentas oficiales de WeChat y WeChat Channels ([lista completa](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
+| **Cobertura** | 14 canales, incluidos los opcionales y experimentales | Más de 60 fuentes, entre ellas TikTok, Douyin, las cuentas oficiales de WeChat y WeChat Channels ([lista completa](https://agent-reach.ai/es/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
 | **Privacidad** | Solo lectura. Las sesiones se guardan en tu equipo. Agent Reach no accede a tu gestor de contraseñas | **No necesitas usar tus cuentas de las plataformas consultadas** |
-| **Coste** | Software gratuito con licencia MIT. Los proveedores de transcripción pueden cobrar por el uso de sus API | Pago por uso, sin suscripción. El saldo no caduca. Solo se cobran las consultas que se completan con éxito y devuelven datos. En redes sociales y vídeos, no pagas por reutilizar datos en caché de las últimas 24 horas si no solicitas una actualización ([tarifas](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
+| **Coste** | Software gratuito con licencia MIT. Los proveedores de transcripción pueden cobrar por el uso de sus API | Pago por uso, sin suscripción. El saldo no caduca. Solo se cobran las consultas que se completan con éxito y devuelven datos. En redes sociales y vídeos, no pagas por reutilizar datos en caché de las últimas 24 horas si no solicitas una actualización ([tarifas](https://agent-reach.ai/es/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)) |
 
 ### 1. Versión de código abierto para agentes locales
 
@@ -121,7 +121,7 @@ Abre la página de autorización y espera a que apruebe el acceso.
 Después, verifica una sola vez y de forma gratuita que mi cuenta está conectada. No hagas consultas de pago.
 ```
 
-> Si usas **ChatGPT** o **Claude** en el navegador o en el móvil, busca la opción de añadir un conector MCP en los ajustes de la aplicación. Si está disponible, introduce `https://agent-reach.ai/mcp/` y autoriza el acceso mediante OAuth. Consulta la [guía de conexión](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web). Para acceder por HTTP también puedes usar una clave de API.
+> Si usas **ChatGPT** o **Claude** en el navegador o en el móvil, busca la opción de añadir un conector MCP en los ajustes de la aplicación. Si está disponible, introduce `https://agent-reach.ai/mcp/` y autoriza el acceso mediante OAuth. Consulta la [guía de conexión](https://agent-reach.ai/es/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web). Para acceder por HTTP también puedes usar una clave de API.
 
 <details>
 <summary>¿Con qué agentes funciona?</summary>
@@ -158,7 +158,7 @@ La instalación inicial activa cinco canales. Puedes añadir los demás cuando l
 - Para activar un canal **opcional**, dile al agente, por ejemplo, «Añade Reddit». El agente instala lo que haga falta.
 - Los canales **experimentales** pueden dejar de funcionar si la plataforma cambia sus restricciones de acceso automatizado.
 
-> [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=platforms) también permite consultar TikTok, Douyin, las cuentas oficiales de WeChat y WeChat Channels. [Ver la lista completa de plataformas](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools).
+> [Agent Reach Cloud](https://agent-reach.ai/es?utm_source=github&utm_medium=readme&utm_content=platforms) también permite consultar TikTok, Douyin, las cuentas oficiales de WeChat y WeChat Channels. [Ver la lista completa de plataformas](https://agent-reach.ai/es/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools).
 
 ---
 
@@ -220,7 +220,7 @@ agent-reach read https://www.v2ex.com/t/123   # elige el canal a partir del enla
 - **Solo lectura.** Agent Reach busca y lee contenido. Nunca publica, comenta, da «Me gusta» ni envía mensajes.
 - **Las sesiones se guardan en tu equipo.** Agent Reach usa un navegador independiente en segundo plano. Si Chrome está conectado a la extensión de OpenCLI y tienes una sesión abierta, Agent Reach puede reutilizarla la primera vez que consultas ese sitio. Para ello, copia solo las cookies del sitio en su propio navegador. No modifica tu perfil de Chrome ni accede a tu gestor de contraseñas. Si hace falta iniciar sesión, se abre una ventana para que lo hagas tú. Consulta [cómo se gestionan las sesiones](../agent_reach/skill/references/sessions.md).
 - **Usa una cuenta secundaria.** Es posible que la sesión abierta sea la de tu cuenta principal. Algunas plataformas restringen las cuentas que automatizan consultas. Si quieres cambiar de cuenta, díselo al agente.
-- **Si prefieres no usar tus cuentas**, [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=security) te permite consultar las plataformas sin iniciar sesión en ellas.
+- **Si prefieres no usar tus cuentas**, [Agent Reach Cloud](https://agent-reach.ai/es?utm_source=github&utm_medium=readme&utm_content=security) te permite consultar las plataformas sin iniciar sesión en ellas.
 - **No pegues claves en el chat.** Para guardar tu clave de Groq, ejecuta `agent-reach configure groq-key` en tu terminal.
 
 ### 🗑️ Desinstalación
