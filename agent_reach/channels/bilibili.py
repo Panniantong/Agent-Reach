@@ -190,7 +190,12 @@ class BilibiliChannel(Channel):
             "Search videos",
             (
                 Param("query", "what to search for"),
-                Param("limit", "max results", required=False, type=int, default=5),
+                Param("limit", "max results from one page", required=False, type=int, default=5),
+                Param(
+                    "page",
+                    "page to request (starts at 1); Bilibili may repeat the first page",
+                    required=False, type=int, default=1,
+                ),
             ),
             (("bili-cli", "_cli_search"),),
             live_test={"query": "Python", "limit": 2},
@@ -229,8 +234,12 @@ class BilibiliChannel(Channel):
 
     # ── unified entry backends ──
 
-    def _cli_search(self, *, query: str, limit: int, timeout: float) -> list:
-        data = _bili_json(["search", query, "--type", "video", "-n", str(limit)], timeout)
+    def _cli_search(self, *, query: str, limit: int, timeout: float, page: int = 1) -> list:
+        args = ["search", query, "--type", "video", "-n", str(limit)]
+        # bili-cli defaults to page 1. Keep the original command for existing callers.
+        if page > 1:
+            args.extend(["--page", str(page)])
+        data = _bili_json(args, timeout)
         return [_cli_video_item(v) for v in (data if isinstance(data, list) else [])[:limit]]
 
     def _cli_read(self, *, target: str, timeout: float) -> list:
