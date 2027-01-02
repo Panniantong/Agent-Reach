@@ -11,6 +11,7 @@ YouTube backend; it just no longer serves bilibili.
 
 import json
 import re
+import urllib.error
 import urllib.request
 from typing import Any
 
@@ -32,6 +33,9 @@ from agent_reach.utils.url import host_matches
 from .base import Action, Channel, Param
 
 _BV_RE = re.compile(r"BV[0-9A-Za-z]{10}")
+# bili-cli 0.6.2 reports SDK HTTP status only in the network_error message.
+_SDK_STATUS = re.compile(r"网络错误，状态码：(\d{3}) - ")
+_CHALLENGE_MARKERS = ("安全验证", "请完成验证", "请输入验证码", "安全风控")
 _BILI_LOGIN_HINT = (
     "Bilibili subtitles need a login. Ask the user to run `agent-reach login bilibili` "
     "and scan the QR code themselves; never log in on their behalf."
@@ -71,8 +75,18 @@ def _bili_json(args: list, timeout: float) -> Any:
     if not payload.get("ok"):
         err = payload.get("error") or {}
         code = str(err.get("code", ""))
-        message = str(err.get("message", "bili-cli failed"))[:500]
+        raw_message = str(err.get("message", "bili-cli failed"))
+        message = raw_message[:500]
         upstream_hint = str(err.get("hint") or "").strip() or None
+        if code == "network_error":
+            status = _SDK_STATUS.search(message)
+            if status:
+                if status[1] == "429":
+                    raise ReachError(RATE_LIMITED, "Bilibili HTTP 429")
+                if status[1] == "412" and _is_challenge(raw_message[status.end():status.end() + 4096]):
+                    raise ReachError(PLATFORM_BLOCKED, "Bilibili HTTP 412: verification required")
+                # Do not classify numbers or wording inside an unrelated HTTP error page.
+                raise ReachError(UPSTREAM_BROKEN, message, hint=upstream_hint)
         if any(word in code.lower() for word in ("risk", "captcha", "verification")):
             raise ReachError(PLATFORM_BLOCKED, message, hint=upstream_hint)
         if "rate" in code.lower() or "频繁" in message:
@@ -147,18 +161,35 @@ def _api_video_item(v: dict, text=None) -> dict:
     )
 
 
+def _is_challenge(text: str) -> bool:
+    return any(marker in text for marker in _CHALLENGE_MARKERS)
+
+
 def _bili_api(path: str, timeout: float) -> dict:
-    body = http_request(
-        f"https://api.bilibili.com{path}",
-        timeout=timeout,
-        headers={"User-Agent": _UA, "Referer": "https://www.bilibili.com/"},
-    )
+    try:
+        body = http_request(
+            f"https://api.bilibili.com{path}",
+            timeout=timeout,
+            headers={"User-Agent": _UA, "Referer": "https://www.bilibili.com/"},
+        )
+    except urllib.error.HTTPError as exc:
+        # Other statuses (including 429) already have a shared classifier.
+        if exc.code == 412:
+            try:
+                page = exc.read(4096).decode("utf-8", errors="replace")
+            except OSError:
+                page = ""
+            if _is_challenge(page):
+                raise ReachError(PLATFORM_BLOCKED, "Bilibili HTTP 412: verification required") from None
+        raise
     try:
         data = json.loads(body)
     except ValueError:
         raise ReachError(UPSTREAM_BROKEN, "Bilibili returned a verification page") from None
     if data.get("code") == -404:
         raise ReachError(NOT_FOUND, "video not found")
+    if data.get("code") == -412:
+        raise ReachError(RATE_LIMITED, "Bilibili API code -412")
     if data.get("code") != 0:
         raise ReachError(UPSTREAM_BROKEN, f"Bilibili API code {data.get('code')}: {data.get('message')}")
     return data.get("data") or {}
