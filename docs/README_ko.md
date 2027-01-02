@@ -7,7 +7,7 @@
 
 <p align="center">
   Claude Code, Codex, Cursor, OpenClaw 등에서 쓸 수 있는 무료 오픈 소스 도구입니다.<br>
-  ChatGPT나 Claude에서 원격 MCP를 지원한다면 설치 없이 <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a>를 쓸 수 있습니다.
+  ChatGPT나 Claude에서 원격 MCP를 지원한다면 설치 없이 <a href="https://agent-reach.ai/ko?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a>를 쓸 수 있습니다.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="#무료-로컬-설치">무료 로컬 설치</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">클라우드</a>
+  <a href="#무료-로컬-설치">무료 로컬 설치</a> · <a href="https://agent-reach.ai/ko?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">클라우드</a>
 </p>
 
 <p align="center" dir="ltr">
@@ -91,13 +91,13 @@
 
 ## 로컬 설치와 클라우드 중 무엇을 쓸까요?
 
-| | 오픈 소스 버전(이 저장소) | 공식 클라우드 [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=two_ways) |
+| | 오픈 소스 버전(이 저장소) | 공식 클라우드 [Agent Reach Cloud](https://agent-reach.ai/ko?utm_source=github&utm_medium=readme&utm_content=two_ways) |
 |---|---|---|
 | **추천 환경** | 내 컴퓨터에서 명령을 실행할 수 있고, 필요한 사이트에 직접 로그인할 수 있을 때 | 별도 설치나 부계정 관리 없이 웹·모바일·클라우드에서 원격 MCP를 지원하는 에이전트를 쓸 때 |
 | **실행 환경** | 내 컴퓨터 | Agent Reach 팀이 운영하는 서버 |
-| **지원 범위** | 아래 표의 14개 채널 | TikTok, 더우인, 위챗 공식 계정과 채널 등 60개 이상의 데이터 소스([전체 목록](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
+| **지원 범위** | 아래 표의 14개 채널 | TikTok, 더우인, 위챗 공식 계정과 채널 등 60개 이상의 데이터 소스([전체 목록](https://agent-reach.ai/ko/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)) |
 | **계정과 개인정보** | 읽기 전용입니다. 로그인 세션은 내 컴퓨터에만 저장하며 외부에 업로드하지 않습니다. 비밀번호 관리자에 접근하지 않습니다. | **각 플랫폼의 개인 계정에 접근하지 않습니다.** |
-| **요금** | MIT 라이선스로 무료입니다. 외부 서비스의 API 키를 쓰는 기능은 해당 서비스에서 별도 요금을 청구할 수 있습니다. | 구독료 없이 사용한 만큼 결제하며 충전 잔액은 만료되지 않습니다. 호출에 성공한 경우에만 과금하며, 결과가 없거나 오류가 나면 무료입니다. 소셜 미디어 콘텐츠와 영상은 24시간 이내에 강제 새로고침 없이 캐시된 결과를 다시 쓸 때 무료입니다. [요금 안내](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing) |
+| **요금** | MIT 라이선스로 무료입니다. 외부 서비스의 API 키를 쓰는 기능은 해당 서비스에서 별도 요금을 청구할 수 있습니다. | 구독료 없이 사용한 만큼 결제하며 충전 잔액은 만료되지 않습니다. 호출에 성공한 경우에만 과금하며, 결과가 없거나 오류가 나면 무료입니다. 소셜 미디어 콘텐츠와 영상은 24시간 이내에 강제 새로고침 없이 캐시된 결과를 다시 쓸 때 무료입니다. [요금 안내](https://agent-reach.ai/ko/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing) |
 
 ### 1. 오픈 소스 버전을 내 컴퓨터에 설치하기
 
@@ -120,7 +120,7 @@ https://agent-reach.ai/llms.txt?utm_source=github
 내가 직접 승인할 수 있도록 인증 페이지를 열고, 승인 후에는 무료로 계정 연결만 한 번 확인해 줘. 유료 조회는 하지 마.
 ```
 
-> **ChatGPT**나 **Claude**의 웹·모바일 버전에서 에이전트가 설정을 바꿀 수 없다면, ‘커넥터’ 또는 ‘앱’ 설정에 원격 MCP 주소 `https://agent-reach.ai/mcp/`를 직접 추가하고 OAuth로 연결을 승인하세요. 자세한 절차는 [웹 에이전트용 OAuth 가이드](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web)를 참고하세요. HTTP API 키도 지원합니다.
+> **ChatGPT**나 **Claude**의 웹·모바일 버전에서 에이전트가 설정을 바꿀 수 없다면, ‘커넥터’ 또는 ‘앱’ 설정에 원격 MCP 주소 `https://agent-reach.ai/mcp/`를 직접 추가하고 OAuth로 연결을 승인하세요. 자세한 절차는 [웹 에이전트용 OAuth 가이드](https://agent-reach.ai/ko/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web)를 참고하세요. HTTP API 키도 지원합니다.
 
 <details>
 <summary>지원하는 에이전트 목록 보기</summary>
@@ -157,7 +157,7 @@ Agent Reach에서는 각 플랫폼에 연결하는 기능을 ‘채널’이라�
 - **선택** 채널은 필요할 때 “Reddit을 추가해 줘”처럼 요청하면 됩니다. 에이전트가 필요한 도구를 설치하고 채널을 켭니다.
 - **실험** 채널은 해당 플랫폼의 자동 접속 제한이 엄격해 예고 없이 작동을 멈출 수 있습니다.
 
-> [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=platforms)에서는 별도 설치 없이 TikTok, 더우인, 위챗 공식 계정과 채널 등 60개 이상의 데이터 소스를 이용할 수 있습니다. [전체 목록 보기](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools)
+> [Agent Reach Cloud](https://agent-reach.ai/ko?utm_source=github&utm_medium=readme&utm_content=platforms)에서는 별도 설치 없이 TikTok, 더우인, 위챗 공식 계정과 채널 등 60개 이상의 데이터 소스를 이용할 수 있습니다. [전체 목록 보기](https://agent-reach.ai/ko/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools)
 
 ---
 
@@ -219,7 +219,7 @@ agent-reach read https://www.v2ex.com/t/123   # 링크에 맞는 채널 자동 �
 - **읽기 전용입니다.** 검색하고 내용을 읽기만 합니다. 글이나 댓글을 쓰거나, 좋아요를 누르거나, 메시지를 보내지 않습니다.
 - **로그인 세션은 내 컴퓨터에만 보관합니다.** 브라우저를 쓰는 채널은 평소 쓰는 Chrome과 분리된 전용 브라우저에서 동작합니다. 이 브라우저는 기본적으로 창을 띄우지 않으며 내 컴퓨터에서만 접근할 수 있습니다. 처음 접속할 때 Chrome에 OpenCLI 확장 프로그램이 연결돼 있고 해당 사이트의 로그인 세션이 유효하면, 그 사이트의 쿠키만 한 번 복사해 쓸 수 있습니다. 원래 브라우저를 변경하거나 비밀번호 관리자에 접근하지 않으며, 세션을 외부에 업로드하지 않습니다. 다시 로그인해야 할 때는 전용 창에서 직접 로그인하세요. 자세한 내용은 [세션 설정](../agent_reach/skill/references/sessions.md)을 참고하세요.
 - **가급적 별도 계정을 쓰세요.** 기존 세션을 쓰면 평소 사용하던 계정으로 접속하게 됩니다. 일부 플랫폼은 자동 접속에 사용한 계정을 제한할 수 있으니, 부계정을 쓰려면 에이전트에 계정을 바꿔 달라고 하세요.
-- **개인 계정을 쓰지 않으려면** Agent Reach 팀이 운영하는 [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=security)를 이용하세요. 각 플랫폼의 개인 계정에 접근하지 않습니다.
+- **개인 계정을 쓰지 않으려면** Agent Reach 팀이 운영하는 [Agent Reach Cloud](https://agent-reach.ai/ko?utm_source=github&utm_medium=readme&utm_content=security)를 이용하세요. 각 플랫폼의 개인 계정에 접근하지 않습니다.
 - **API 키는 채팅창에 붙여 넣지 마세요.** Groq 키는 내 컴퓨터의 터미널에서 `agent-reach configure groq-key`를 실행한 뒤 직접 입력하세요.
 
 ### 🗑️ Agent Reach 삭제

@@ -7,7 +7,7 @@
 
 <p align="center">
   Claude Code、Codex、Cursor、OpenClaw などで使える無料のオープンソースツールです。<br>
-  ChatGPT や Claude がリモート MCP に対応していれば、<a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a> をインストール不要で使えます。
+  ChatGPT や Claude がリモート MCP に対応していれば、<a href="https://agent-reach.ai/ja?utm_source=github&amp;utm_medium=readme&amp;utm_content=hero">Agent Reach Cloud</a> をインストール不要で使えます。
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="#無料でローカルにインストール">無料でローカルにインストール</a> · <a href="https://agent-reach.ai/?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">クラウド版</a>
+  <a href="#無料でローカルにインストール">無料でローカルにインストール</a> · <a href="https://agent-reach.ai/ja?utm_source=github&amp;utm_medium=readme&amp;utm_content=nav">クラウド版</a>
 </p>
 
 <p align="center" dir="ltr">
@@ -91,13 +91,13 @@ AI の Web 検索で投稿のタイトルは見つかっても、本文やコメ
 
 ## オープンソース版とクラウド版の選び方
 
-| | オープンソース版（このリポジトリ） | 公式クラウド版 [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=two_ways) |
+| | オープンソース版（このリポジトリ） | 公式クラウド版 [Agent Reach Cloud](https://agent-reach.ai/ja?utm_source=github&utm_medium=readme&utm_content=two_ways) |
 |---|---|---|
 | **向いている使い方** | 手元のエージェントから、必要に応じて自分のアカウントで各サービスを利用する | Web やスマホから使う。端末へのインストールやサブアカウントの管理を省く |
 | **実行環境** | 手元の PC。エージェントにローカルコマンドの実行権限が必要 | Agent Reach チームが運用するクラウド。接続にはリモート MCP 対応のクライアントを使用 |
-| **対応サービス** | 14 チャンネル（下表参照） | TikTok、抖音（Douyin）、WeChat の公式アカウントやチャンネルなど、主要サービスを含む 60 以上のデータソース（[一覧](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)） |
+| **対応サービス** | 14 チャンネル（下表参照） | TikTok、抖音（Douyin）、WeChat の公式アカウントやチャンネルなど、主要サービスを含む 60 以上のデータソース（[一覧](https://agent-reach.ai/ja/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#tools)） |
 | **アカウントとプライバシー** | 読み取り専用。ログインセッションは端末内に保存し、外部にアップロードしません。パスワードマネージャーにもアクセスしません | **各サービスの個人アカウントにはアクセスしません** |
-| **料金** | 本体は無料（MIT ライセンス）。文字起こしなどで外部 API を使う場合は、提供元の料金がかかることがあります | 月額料金のない従量制で、クレジットに有効期限はありません。結果が得られたときだけ課金され、0 件の場合やエラーは無料です。SNS の投稿や動画は、強制更新を指定せず、取得から 24 時間以内のキャッシュが使われた場合も無料です（[料金の詳細](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)） |
+| **料金** | 本体は無料（MIT ライセンス）。文字起こしなどで外部 API を使う場合は、提供元の料金がかかることがあります | 月額料金のない従量制で、クレジットに有効期限はありません。結果が得られたときだけ課金され、0 件の場合やエラーは無料です。SNS の投稿や動画は、強制更新を指定せず、取得から 24 時間以内のキャッシュが使われた場合も無料です（[料金の詳細](https://agent-reach.ai/ja/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#billing)） |
 
 ### 1. オープンソース版を手元の PC で使う
 
@@ -120,7 +120,7 @@ https://agent-reach.ai/llms.txt?utm_source=github
 認可画面を開いて、私の承認を待って。承認後は無料のアカウント接続確認を 1 回だけ行って。有料のデータ取得はしないで。
 ```
 
-> Web 版やスマホ版の **ChatGPT** や **Claude** などで、エージェントが設定を変更できない場合は、リモート MCP に対応したクライアントの「コネクタ」または「アプリ」の設定に `https://agent-reach.ai/mcp/` を追加し、OAuth で接続を承認します。詳しくは [Web 版エージェント向け OAuth ガイド](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web)をご覧ください。HTTP API キーでの接続にも対応しています。
+> Web 版やスマホ版の **ChatGPT** や **Claude** などで、エージェントが設定を変更できない場合は、リモート MCP に対応したクライアントの「コネクタ」または「アプリ」の設定に `https://agent-reach.ai/mcp/` を追加し、OAuth で接続を承認します。詳しくは [Web 版エージェント向け OAuth ガイド](https://agent-reach.ai/ja/guide?utm_source=github&utm_medium=readme&utm_content=two_ways#web)をご覧ください。HTTP API キーでの接続にも対応しています。
 
 <details>
 <summary>対応エージェントの一覧を見る</summary>
@@ -157,7 +157,7 @@ https://agent-reach.ai/llms.txt?utm_source=github
 - **オプション**のチャンネルは「小紅書を追加して」のように名前を指定して追加できます。必要なツールはエージェントがインストールします。
 - **試験運用**のチャンネルは、サービス側が自動アクセスを厳しく制限しているため、予告なく使えなくなることがあります。
 
-> TikTok、抖音（Douyin）、WeChat の公式アカウントやチャンネルを使いたい場合や、手元に実行環境を用意したくない場合は、[Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=platforms) から 60 以上のデータソースにアクセスできます。[対応サービスの一覧を見る](https://agent-reach.ai/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools)
+> TikTok、抖音（Douyin）、WeChat の公式アカウントやチャンネルを使いたい場合や、手元に実行環境を用意したくない場合は、[Agent Reach Cloud](https://agent-reach.ai/ja?utm_source=github&utm_medium=readme&utm_content=platforms) から 60 以上のデータソースにアクセスできます。[対応サービスの一覧を見る](https://agent-reach.ai/ja/guide?utm_source=github&utm_medium=readme&utm_content=platforms#tools)
 
 ---
 
@@ -219,7 +219,7 @@ agent-reach read https://www.v2ex.com/t/123   # リンクからチャンネル�
 - **検索と読み取り専用**です。投稿やコメント、いいね、メッセージの送信は行いません。
 - **ログインセッションは端末内に保存**し、外部にはアップロードしません。ブラウザを使うチャンネルは、手元の PC からのみアクセスできる専用ブラウザで動作します。通常はバックグラウンドで動き、ログイン時だけウィンドウが開きます。普段使っている Chrome が OpenCLI 拡張機能に接続されている場合に限り、サイトの初回利用時にそのサイトの Cookie だけを専用ブラウザに引き継げます。拡張機能が未接続なら、専用ブラウザに保存済みのセッションを使います。普段の Chrome には変更を加えず、パスワードマネージャーにもアクセスしません。詳しくは[セッション設定](../agent_reach/skill/references/sessions.md)をご覧ください。
 - **サブアカウントの利用をおすすめします。** Chrome でメインアカウントにログインしていると、そのセッションを引き継ぐことがあります。サービスによっては自動アクセスに使ったアカウントが制限されるため、アカウントを切り替えたいときはエージェントに伝えてください。
-- **個人アカウントを使わずに済ませたい場合**は、Agent Reach チームが運用する [Agent Reach Cloud](https://agent-reach.ai/?utm_source=github&utm_medium=readme&utm_content=security) を利用できます。クラウド版は各サービスの個人アカウントにアクセスしません。
+- **個人アカウントを使わずに済ませたい場合**は、Agent Reach チームが運用する [Agent Reach Cloud](https://agent-reach.ai/ja?utm_source=github&utm_medium=readme&utm_content=security) を利用できます。クラウド版は各サービスの個人アカウントにアクセスしません。
 - **API キーはチャットに貼り付けないでください。** Groq のキーを設定するには、手元のターミナルで`agent-reach configure groq-key` を実行して入力してください。
 
 ### 🗑️ アンインストール
